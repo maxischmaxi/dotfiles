@@ -90,6 +90,15 @@ if dgpuCheck then
 	end
 	dgpuCheck:close()
 end
+-- NVIDIA: set here so apps started by Hyprland see them too, the exports in
+-- shell/10-env.zsh only reach terminal children.
+-- GTK4 defaults to its Vulkan renderer, which gives blank or crashing windows
+-- on NVIDIA. walker overrides this per process (scripts/walker.sh).
+hl.env("GSK_RENDERER", "gl")
+-- VA-API decode through nvidia-vaapi-driver, direct backend needs GSP firmware
+hl.env("LIBVA_DRIVER_NAME", "nvidia")
+hl.env("NVD_BACKEND", "direct")
+hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
 
 ------------------------------------------------------------------
 -- Workspaces an Monitore binden
@@ -125,7 +134,6 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("systemctl --user start hyprland-session.target")
 	hl.exec_cmd("swaync")
 	hl.exec_cmd("swayosd-server")
-	hl.exec_cmd("wl-paste --watch cliphist store")
 	-- Auto-mounts removable drives so they show up in the file manager
 	-- sidebar without a manual mount.
 	hl.exec_cmd("udiskie --automount --no-notify --no-tray")

@@ -206,6 +206,7 @@
     }
   },
   "language": "Deutsch",
+  "spinnerTipsEnabled": false,
   "effortLevel": "high",
   "modelSettings": {
     "claude-opus-5": {

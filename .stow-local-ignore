@@ -19,3 +19,4 @@ shell
 ac
 .luarc.json
 .pi/agent/models.json
+tmux-ai-usage
