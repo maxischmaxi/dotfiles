@@ -24,9 +24,7 @@ export ANDROID_HOME="$HOME/Android/Sdk/"
 # --- NVIDIA / GPU ---
 export GBM_BACKEND="nvidia-drm"
 export __GLX_VENDOR_LIBRARY_NAME="nvidia"
-export __GL_GSYNC_ALLOWED=0
 export __GL_VRR_ALLOWED=1
-export WLR_NO_HARDWARE_CURSORS=1
 export LIBVA_DRIVER_NAME="nvidia"
 export __VK_LAYER_NV_optimus="NVIDIA_only"
 
