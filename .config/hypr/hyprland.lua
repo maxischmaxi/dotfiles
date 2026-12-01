@@ -28,8 +28,7 @@ end
 ------------------------------------------------------------------
 local terminal = "ghostty"
 local fileManager = "nautilus --new-window"
--- Walker + its elephant backend, see scripts/walker.sh. rofi stays
--- installed as a fallback: swap this line back to "rofi -show drun".
+-- Walker + its elephant backend, see scripts/walker.sh.
 local menu = "~/.config/hypr/scripts/walker.sh"
 local mainMod = "SUPER"
 
@@ -65,8 +64,8 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 ------------------------------------------------------------------
 -- Umgebungsvariablen
 ------------------------------------------------------------------
--- $TERMINAL gilt fuer alles, was Hyprland startet (rofi-Launches inklusive) —
--- anders als ein Export in der zshrc, den nur Shell-Kinder sehen.
+-- $TERMINAL applies to everything Hyprland starts, unlike an export in the
+-- zshrc that only shell children see.
 hl.env("TERMINAL", "ghostty")
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_TYPE", "wayland")
@@ -245,11 +244,9 @@ hl.config({
 			color = "rgba(1a1a1aee)",
 		},
 		blur = {
-			-- Aus: die einzige transparente Fläche ist rofi (alpha 0.93), also
-			-- >90% deckend. Dahinter liegt mit
-			-- xray = true ohnehin nur der einfarbig schwarze background_color —
-			-- verwischtes Schwarz ist Schwarz. Kostet also Fläche ohne Wirkung.
-			-- Zum Reaktivieren: enabled = true (Werte unten sind noch gesetzt).
+			-- Off: with xray = true only the plain black background_color sits
+			-- behind a layer, and blurred black is black. To re-enable set
+			-- enabled = true (the values below are still set).
 			enabled = false,
 			size = 4,
 			passes = 2,
@@ -551,9 +548,7 @@ hl.bind(mainMod .. " + SHIFT + N", hl.dsp.window.move({ workspace = "r+1" }))
 hl.bind(mainMod .. " + SHIFT + P", hl.dsp.window.move({ workspace = "r-1" }))
 
 -- Screenshots / Screencast
--- Capture bindings, omarchy's layout. The old grim|swappy one-liners were:
---   CTRL+ALT+4  grim -g "$(slurp)" - | swappy -f -
---   Print       grim - | swappy -f -
+-- Capture bindings, omarchy's layout.
 local scripts = "~/.config/hypr/scripts/"
 hl.bind("Print", hl.dsp.exec_cmd(scripts .. "capture-screenshot.sh"))
 hl.bind("ALT + Print", hl.dsp.exec_cmd(scripts .. "record-region.sh"))
@@ -1180,5 +1175,3 @@ hl.layer_rule({ match = { namespace = "selection" }, no_anim = true, animation =
 
 hl.layer_rule({ match = { namespace = "walker" }, no_anim = true })
 
-hl.layer_rule({ match = { namespace = "rofi" }, blur = true })
-hl.layer_rule({ match = { namespace = "rofi" }, ignore_alpha = 0.3 })

@@ -6,7 +6,7 @@ matugen on every wallpaper change.
 ## requirements
 
 - [ghostty](https://ghostty.org/) (terminal, `SUPER+Q`)
-- [walker](https://github.com/abenz1267/walker) + elephant (launcher, `ALT+SPACE`); rofi stays as fallback
+- [walker](https://github.com/abenz1267/walker) + elephant (launcher, `ALT+SPACE`)
 - swaync, hypridle + hyprlock, hyprpicker
 - udiskie, wl-clipboard (clipboard history: elephant, `$` prefix in walker), playerctl, brightnessctl, wtype, nwg-bar
 - matugen (colors), nautilus (file manager), slurp/grim for `scripts/capture-*.sh`

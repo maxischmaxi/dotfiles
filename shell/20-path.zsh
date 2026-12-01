@@ -26,7 +26,7 @@ nvm() {                       # Lazy-Stub: erster Aufruf lädt das echte nvm
 
 # Every entry below is guarded: a directory that does not exist still costs a
 # stat on every command lookup miss and shows up in rehash/completion.
-for _p in "$ANDROID_HOME/emulator" "$ANDROID_HOME/platform-tools" "$HOME/.cargo/bin"; do
+for _p in "$HOME/.cargo/bin"; do
   [[ -d "$_p" ]] && path+=("$_p")
 done
 
@@ -64,7 +64,6 @@ for _p in \
   "$HOME/mongodb/bin" \
   "$HOME/dotfiles" \
   "$HOME/.local/bin" \
-  "$HOME/flutter/bin" \
   "$HOME/Odin" \
   "$HOME/.deno/bin" \
   "$HOME/depot_tools" \

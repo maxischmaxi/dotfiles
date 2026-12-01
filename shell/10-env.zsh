@@ -1,7 +1,7 @@
 # ══════════════════════════════════════════════════════════════════════
 # 10-env.zsh — Environment-Variablen & Session-Erkennung.
-# Vor 20-path laden, damit $ANDROID_HOME / $PROJECTS_DIR etc. gesetzt sind,
-# bevor die PATH-Appends in 20-path darauf zugreifen.
+# Loaded before 20-path so $PROJECTS_DIR etc. are set when the PATH
+# appends in 20-path read them.
 # ══════════════════════════════════════════════════════════════════════
 
 # --- PROJECTS_DIR: wo die Code-Projekte liegen -----------------------
@@ -11,8 +11,6 @@ source "$HOME/dotfiles/projects-dir.sh"
 # Named dir: `cd ~c/vault`
 hash -d c="$PROJECTS_DIR"
 [[ -n $WORK_PROJECTS_DIR ]] && hash -d arbeit="$WORK_PROJECTS_DIR"
-
-export ANDROID_HOME="$HOME/Android/Sdk/"
 
 # --- Locale ----------------------------------------------------------
 # Bewusst leer: die System-Locale kommt aus /etc/locale.conf (en_US.UTF-8) und
