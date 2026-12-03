@@ -21,13 +21,12 @@ function claude {
     env -u ANTHROPIC_BASE_URL "$(whence -p claude)" "$@"
 }
 
-function globo-claude {
-    CLAUDE_CONFIG_DIR="$HOME/claude/globogate" claude "$@"
-}
 function gclaude {
     CLAUDE_CONFIG_DIR="$HOME/claude/globogate" claude "$@"
 }
-
+function jclaude {
+    CLAUDE_CONFIG_DIR="$HOME/claude/jeschek-globogate" claude "$@"
+}
 function max-claude {
     CLAUDE_CONFIG_DIR="$HOME/claude/private" claude "$@"
 }
