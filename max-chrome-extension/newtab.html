@@ -15,8 +15,21 @@
         <a href="https://www.twitch.tv">twitch.tv</a>
         <a href="https://www.chess.com">chess.com</a>
         <a href="https://www.amazon.de">amazon.de</a>
+        <button type="button" id="snake-toggle">snake</button>
       </nav>
+      <section class="snake" id="snake" hidden>
+        <div class="snake-hud">
+          <span id="snake-score">0</span>
+          <span id="snake-best">best 0</span>
+        </div>
+        <div class="snake-board">
+          <canvas id="snake-canvas"></canvas>
+          <div class="snake-msg" id="snake-msg" hidden></div>
+        </div>
+        <div class="snake-hint">pfeiltasten / wasd / hjkl · leertaste pause · esc schließen</div>
+      </section>
     </main>
     <script src="newtab.js"></script>
+    <script src="snake.js"></script>
   </body>
 </html>

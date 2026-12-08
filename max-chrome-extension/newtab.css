@@ -44,7 +44,16 @@ main {
   font-size: clamp(0.9rem, 1.6vw, 1.1rem);
 }
 
-.links a {
+.links button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.links a,
+.links button {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -60,6 +69,53 @@ main {
 }
 
 .links a:hover,
-.links a:focus-visible {
+.links a:focus-visible,
+.links button:hover,
+.links button:focus-visible {
   opacity: 1;
+}
+
+.snake {
+  width: 480px;
+  max-width: 90vw;
+  margin: 2rem auto 0;
+}
+
+.snake[hidden],
+.snake-msg[hidden] {
+  display: none;
+}
+
+.snake-hud {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.snake-board {
+  position: relative;
+}
+
+.snake-board canvas {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
+  border-radius: 0.25rem;
+}
+
+.snake-msg {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, Canvas 70%, transparent);
+}
+
+.snake-hint {
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  opacity: 0.5;
 }
