@@ -21,3 +21,4 @@ ac
 .pi/agent/models.json
 tmux-ai-usage
 ghostty-shaders
+^/\.gitignore$

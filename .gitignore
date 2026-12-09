@@ -1,0 +1,5 @@
+# Claude Code rewrites settings.json on every model switch
+claude/*/settings.json
+# work profiles stay local, never pushed
+claude/globogate/
+claude/jeschek-globogate/
