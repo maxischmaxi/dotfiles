@@ -1,0 +1,12 @@
+# Reminds after an install or removal when the package lists in
+# ~/dotfiles/bootstrap/packages no longer match what is installed.
+[Trigger]
+Operation = Install
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Comparing installed packages with the dotfiles lists...
+When = PostTransaction
+Exec = /bin/sh -c 'c=/home/max/dotfiles/bootstrap/capture; [ -x "$c" ] && exec runuser -u max -- "$c" --packages; exit 0'

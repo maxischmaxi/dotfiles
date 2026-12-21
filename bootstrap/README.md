@@ -130,6 +130,10 @@ Fix drift by committing the changed lists, by copying a new `/etc` file into
 `system/`, or by adding it to `etc-ignore.txt` when it should stay local.
 `capture --check` only reports and exits with 1 when there is drift.
 
+A pacman hook (`system/etc/pacman.d/hooks/zz-dotfiles-packages.hook`) runs
+`capture --packages` after every install or removal and prints the packages
+that are missing from the lists, as a reminder. It never changes the repo.
+
 ### Lists
 
 | File | Maintained | Content |

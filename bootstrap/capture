@@ -7,6 +7,8 @@
 #   capture --state-only  only write the state directory (daily timer); it sits
 #                         in ~/Documents and so ends up in the restic backup
 #   capture --check       only report drift, exit 1 when there is any
+#   capture --packages    only compare the pacman lists, quiet when they match
+#                         (called by the pacman hook after install and remove)
 
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR source=lib.sh
@@ -41,6 +43,13 @@ npm_root() {
     find "$NVM_DIR/versions/node" -maxdepth 3 -path "*/$v*/lib/node_modules" 2>/dev/null | sort -V | tail -1
 }
 
+generate_pacman() {
+    pacman -Qqen | wanted >"$tmp/pacman.txt"
+    pacman -Qqem | wanted >"$tmp/aur.txt"
+    # dependencies nothing requires, kept for a feature: docker, npm, ...
+    comm -23 <(pacman -Qdttq | sort) <(pacman -Qdtq | sort) | wanted >"$tmp/optdeps.txt"
+}
+
 # current lists go to $tmp; a list whose tool is missing keeps the repo version
 generate() {
     local name root d n
@@ -48,10 +57,7 @@ generate() {
         cp "$PKG_DIR/$name.txt" "$tmp/$name.txt" 2>/dev/null || : >"$tmp/$name.txt"
     done
 
-    pacman -Qqen | wanted >"$tmp/pacman.txt"
-    pacman -Qqem | wanted >"$tmp/aur.txt"
-    # dependencies nothing requires, kept for a feature: docker, npm, ...
-    comm -23 <(pacman -Qdttq | sort) <(pacman -Qdtq | sort) | wanted >"$tmp/optdeps.txt"
+    generate_pacman
 
     if command -v cargo >/dev/null; then
         # crates installed from a local path are skipped
@@ -243,8 +249,19 @@ write_state() {
 
 case $MODE in
 update | --state-only | --check) ;;
+--packages)
+    generate_pacman
+    for name in pacman aur optdeps; do
+        diff_lists "$name" "$PKG_DIR/$name.txt" "$tmp/$name.txt"
+    done
+    if ((${#DRIFT[@]})); then
+        printf '%s\n' "${DRIFT[@]}"
+        echo "run ~/dotfiles/bootstrap/capture to update the lists"
+    fi
+    exit 0
+    ;;
 *)
-    sed -n '3,9s/^# \{0,1\}//p' "$0"
+    sed -n '3,11s/^# \{0,1\}//p' "$0"
     exit 1
     ;;
 esac
