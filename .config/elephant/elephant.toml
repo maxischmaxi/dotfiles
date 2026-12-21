@@ -3,3 +3,6 @@
 # silently swallows GUI launches — verified: `uwsm-app -- ghostty` maps no
 # window. Turning autodetect off makes elephant exec apps itself.
 auto_detect_launch_prefix = false
+
+# Instead, every app gets its own systemd scope (see hypr/scripts/launch-app.sh).
+launch_prefix = "~/.config/hypr/scripts/launch-app.sh --"

@@ -26,8 +26,11 @@ end
 ------------------------------------------------------------------
 -- Programme / Variablen
 ------------------------------------------------------------------
-local terminal = "ghostty"
-local fileManager = "nautilus --new-window"
+-- Apps start through launch-app.sh, each in its own systemd scope instead of
+-- the compositor's cgroup.
+local launch = "~/.config/hypr/scripts/launch-app.sh -- "
+local terminal = launch .. "ghostty"
+local fileManager = launch .. "nautilus --new-window"
 -- Walker + its elephant backend, see scripts/walker.sh.
 local menu = "~/.config/hypr/scripts/walker.sh"
 local mainMod = "SUPER"
@@ -605,6 +608,10 @@ hl.bind(mainMod .. " + right", hl.dsp.window.resize({ x = 40, y = 0, relative = 
 hl.bind(mainMod .. " + up", hl.dsp.window.resize({ x = 0, y = -40, relative = true }))
 hl.bind(mainMod .. " + down", hl.dsp.window.resize({ x = 0, y = 40, relative = true }))
 
+-- Remember a window's width per class and workspace, and bring it back.
+hl.bind(mainMod .. " + ALT + Home", hl.dsp.exec_cmd("~/.config/hypr/scripts/window-width.sh save"))
+hl.bind(mainMod .. " + Home", hl.dsp.exec_cmd("~/.config/hypr/scripts/window-width.sh restore"))
+
 -- The window of `ws` that was focused last: the mapped member with the lowest
 -- focus_history_id (0 = currently focused, 1 = the one before it, ...).
 -- Hyprland's own workspace activation lands on exactly this window, so using
@@ -1075,19 +1082,6 @@ hl.window_rule({ match = { class = "^(steam)$", title = "^(Friends List)$" }, no
 -- running inside gamescope (gamescope-wrapper.sh). Add more classes here.
 hl.window_rule({ match = { class = "^(steam_app_.*|gamescope)$" }, immediate = true })
 
-hl.window_rule({
-	match = {
-		class = "(steam_app_1808500|install4j-de-espirit-firstspirit-launcher-Launcher|de-espirit-common-bootstrap-Bootstrap)",
-	},
-	rounding = 0,
-})
-hl.window_rule({
-	match = {
-		class = "(steam_app_1808500|install4j-de-espirit-firstspirit-launcher-Launcher|de-espirit-common-bootstrap-Bootstrap)",
-	},
-	border_size = 0,
-})
-
 -- No dimming for the pinned Meet PiP (pip-autofloat.py): that window is never
 -- focused by definition and would sit there permanently darkened.
 hl.window_rule({ match = { class = "^(google-chrome)$", title = "^Google.*Meet" }, no_dim = true })
@@ -1174,4 +1168,3 @@ end)
 hl.layer_rule({ match = { namespace = "selection" }, no_anim = true, animation = "none" })
 
 hl.layer_rule({ match = { namespace = "walker" }, no_anim = true })
-

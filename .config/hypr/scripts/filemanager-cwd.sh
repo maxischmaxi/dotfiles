@@ -24,4 +24,4 @@ fi
 
 [[ -d $cwd ]] || cwd="$HOME"
 
-exec nautilus --new-window "$cwd"
+exec "$(dirname "$0")/launch-app.sh" -- nautilus --new-window "$cwd"

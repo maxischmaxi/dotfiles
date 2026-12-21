@@ -119,6 +119,27 @@ vim.api.nvim_create_autocmd("FileType", {
 	end,
 })
 
+-- netrw's s:NetrwEnew bdeletes the highest numbered buffer when it is unnamed,
+-- unlisted and hidden, which is usually a plugin's scratch buffer. bdelete only
+-- unloads it: the buffer stays valid but loses buftype=nofile, so the plugin
+-- reuses it as a normal buffer that turns modified and blocks :qa (blink.cmp's
+-- dot repeat buffer did exactly that). Wipe it instead, so the plugin sees an
+-- invalid buffer and creates a fresh one.
+vim.api.nvim_create_autocmd("BufUnload", {
+	group = vim.api.nvim_create_augroup("custom-netrw-scratch", { clear = true }),
+	callback = function(ev)
+		local buf = ev.buf
+		if vim.bo[buf].buftype ~= "nofile" or vim.bo[buf].buflisted or vim.api.nvim_buf_get_name(buf) ~= "" then
+			return
+		end
+		vim.schedule(function()
+			if vim.api.nvim_buf_is_valid(buf) and not vim.api.nvim_buf_is_loaded(buf) then
+				vim.api.nvim_buf_delete(buf, { force = true })
+			end
+		end)
+	end,
+})
+
 vim.api.nvim_create_autocmd("FileType", {
 	group = vim.api.nvim_create_augroup("custom-netrw", { clear = true }),
 	pattern = "netrw",

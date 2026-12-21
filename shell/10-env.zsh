@@ -32,10 +32,10 @@ export XDG_DATA_DIRS="/usr/share:/usr/local/share:$HOME/.local/share"
 
 # Compositor-Erkennung: Sway setzt SWAYSOCK, Hyprland setzt HYPRLAND_INSTANCE_SIGNATURE
 if [[ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]]; then
-  export XDG_CURRENT_DESKTOP="Hyprland"
-  export HYPRCURSOR_SIZE=24
+    export XDG_CURRENT_DESKTOP="Hyprland"
+    export HYPRCURSOR_SIZE=24
 elif [[ -n "$SWAYSOCK" ]]; then
-  export XDG_CURRENT_DESKTOP="sway"
+    export XDG_CURRENT_DESKTOP="sway"
 fi
 
 # --- Qt / Cursor ---
@@ -58,6 +58,7 @@ if [[ -d "$HOME/go" ]]; then
     # (~/.cache/go-build). Ohne Guard wuerde Go auf einer Maschine ohne
     # /stuff bei jedem Build auf ein nicht existierendes Verzeichnis zeigen.
     [[ -d /stuff/cache ]] && export GOCACHE="/stuff/cache/go-build"
+    [[ -d /stuff/cache ]] && export GOTMPDIR="/stuff/cache/gotmp"
     export PATH="$PATH:$HOME/go/bin"
 fi
 

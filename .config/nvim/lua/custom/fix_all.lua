@@ -3,6 +3,10 @@
 -- extra item that applies the first quickfix of each such diagnostic at once.
 -- clangd has no source.fixAll, so the quickfixes are requested for all matching
 -- diagnostics and their edits merged into one workspace edit.
+--
+-- nvim only sends the diagnostics the cursor is inside of, and servers like
+-- clangd only return the fixes of those. so when the cursor is elsewhere on the
+-- line, the request is made for the nearest diagnostic of that line instead.
 
 local M = {}
 
@@ -27,6 +31,26 @@ local function contains_cursor(d, lnum, col)
 	local after_start = lnum > d.lnum or (lnum == d.lnum and col >= d.col)
 	local before_end = lnum < end_lnum or (lnum == end_lnum and col < end_col)
 	return after_start and before_end
+end
+
+-- nearest diagnostic on the cursor line, nil if the cursor is inside of one
+-- already or the line has none
+local function nearest_on_line(bufnr, lnum, col)
+	local best, best_dist
+	for _, client in ipairs(vim.lsp.get_clients({ bufnr = bufnr, method = "textDocument/codeAction" })) do
+		for _, d in ipairs(client_diagnostics(client, bufnr, { lnum = lnum })) do
+			if contains_cursor(d, lnum, col) then
+				return nil
+			end
+			if d.lnum == lnum then
+				local dist = math.abs(d.col - col)
+				if not best_dist or dist < best_dist then
+					best, best_dist = d, dist
+				end
+			end
+		end
+	end
+	return best
 end
 
 local function candidates(bufnr, lnum, col)
@@ -231,10 +255,17 @@ end
 -- vim.lsp.buf.code_action with the fix-all items appended to its menu
 function M.code_action()
 	pending = nil
+	local opts
 	if vim.api.nvim_get_mode().mode == "n" then
 		local bufnr = vim.api.nvim_get_current_buf()
 		local cursor = vim.api.nvim_win_get_cursor(0)
-		local cands = candidates(bufnr, cursor[1] - 1, cursor[2])
+		local lnum, col = cursor[1] - 1, cursor[2]
+		local near = nearest_on_line(bufnr, lnum, col)
+		if near then
+			col = near.col
+			opts = { range = { start = { lnum + 1, col }, ["end"] = { lnum + 1, col } } }
+		end
+		local cands = candidates(bufnr, lnum, col)
 		if #cands > 0 then
 			pending = cands
 			-- telescope-ui-select swaps vim.ui.select at runtime, so wrap
@@ -245,7 +276,7 @@ function M.code_action()
 			end
 		end
 	end
-	vim.lsp.buf.code_action()
+	vim.lsp.buf.code_action(opts)
 end
 
 return M

@@ -119,6 +119,3 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 		end
 	end,
 })
-
--- temporary: logs unexpected modified buffers, see custom/buf_watch.lua
-require("custom.buf_watch")
