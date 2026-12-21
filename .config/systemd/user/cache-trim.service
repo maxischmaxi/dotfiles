@@ -1,0 +1,8 @@
+[Unit]
+Description=Trim caches (~/dotfiles/cache-trim)
+
+[Service]
+Type=oneshot
+ExecStart=%h/dotfiles/cache-trim --apply
+Nice=19
+IOSchedulingClass=idle

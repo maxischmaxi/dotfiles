@@ -44,9 +44,10 @@ while True:
         # "Google" and "Meet", so normalize before matching.
         norm_title = title.replace("\xa0", " ")
         if cls in ("google-chrome", "google-chrome-beta") and norm_title.startswith("Google Meet"):
-            target = f"address:0x{addr}"
-            r1 = subprocess.run(["hyprctl", "dispatch", "setfloating", target],
+            target = f'{{window="address:0x{addr}"}}'
+            # Lua dispatchers: the legacy "setfloating <addr>" form is gone.
+            r1 = subprocess.run(["hyprctl", "dispatch", f'hl.dsp.window.float({{action="set", window="address:0x{addr}"}})'],
                                 capture_output=True, text=True)
-            r2 = subprocess.run(["hyprctl", "dispatch", "pin", target],
+            r2 = subprocess.run(["hyprctl", "dispatch", f"hl.dsp.window.pin({target})"],
                                 capture_output=True, text=True)
             log(f"  -> MATCH; setfloating={r1.stdout.strip()!r}/{r1.stderr.strip()!r} pin={r2.stdout.strip()!r}/{r2.stderr.strip()!r}")

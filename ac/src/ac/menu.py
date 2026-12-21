@@ -1,4 +1,4 @@
-"""Interaktives Menü (Rechtsklick aus Waybar) via rofi/wofi/fuzzel."""
+"""Interaktives Menü (Rechtsklick aus Waybar) via walker/fuzzel/wofi/rofi."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ def _launcher() -> list[str] | None:
     if override:
         return shlex.split(override)
     candidates = (
+        ["walker", "--dmenu", "--placeholder", "AC"],
         ["fuzzel", "--dmenu", "--prompt", "AC  "],
         ["wofi", "--dmenu", "--prompt", "AC"],
         ["rofi", "-dmenu", "-i", "-p", "AC"],
@@ -30,7 +31,7 @@ def _pick(entries: list[tuple[str, str]]) -> str | None:
     cmd = _launcher()
     if not cmd:
         raise device.ACError(
-            "Kein Launcher gefunden (rofi/wofi/fuzzel). Alternativ $AC_MENU setzen."
+            "Kein Launcher gefunden (walker/fuzzel/wofi/rofi). Alternativ $AC_MENU setzen."
         )
     labels = "\n".join(label for label, _ in entries)
     proc = subprocess.run(cmd, input=labels, capture_output=True, text=True)

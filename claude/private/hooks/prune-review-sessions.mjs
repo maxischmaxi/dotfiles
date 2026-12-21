@@ -24,9 +24,9 @@ const sessionRoot = resolve(
   process.env.PLAN_REVIEW_SESSION_DIR || join(homedir(), ".pi/agent/sessions"),
 );
 const stateDir =
-  process.env.PLAN_REVIEW_STATE_DIR ||
-  process.env.CLAUDE_CONFIG_DIR ||
-  join(homedir(), ".claude");
+  process.env.PLAN_REVIEW_STATE_DIR || process.env.CLAUDE_CONFIG_DIR;
+// No fallback to ~/.claude: that directory is retired and must not reappear.
+if (!stateDir) process.exit(0);
 const stampFile = join(stateDir, ".prune-review-sessions-stamp");
 const logFile = join(stateDir, "logs", "prune-review-sessions.log");
 

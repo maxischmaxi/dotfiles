@@ -48,8 +48,8 @@ check('summiert nur Assistant-usage und ignoriert kaputte Zeilen', () => {
   assert.equal(u.cache_read, 250)
   assert.equal(u.messages, 2)
   assert.equal(u.total, 15 + 27 + 100 + 250)
-  // billed_input = 15 + 100*0.25 + 250*0.10 = 65
-  assert.equal(u.billed_input, 65)
+  // billed_input = 15 + 100*1.25 + 250*0.10 = 165
+  assert.equal(u.billed_input, 165)
   assert.deepEqual(u.models, ['claude-opus-4-8'])
 })
 

@@ -43,8 +43,14 @@ export default function piHeadroom(pi: ExtensionAPI): void {
     }
 
     try {
+      // Register first so a quitting last instance does not stop the proxy
+      // we are about to adopt.
+      manager.pruneStaleClients();
+      manager.registerClient();
+
       const outcome = await manager.ensureProxy(resolveUpstream(config, providers));
       if (outcome === "failed") {
+        manager.unregisterClient();
         ctx.ui.notify(
           `headroom: Proxy konnte nicht gestartet werden (Port ${config.port}) — Provider verbinden direkt`,
           "warning",
@@ -52,13 +58,11 @@ export default function piHeadroom(pi: ExtensionAPI): void {
         return;
       }
 
-      manager.pruneStaleClients();
-      manager.registerClient();
-
       for (const name of providers) {
         pi.registerProvider(name, { baseUrl: manager.proxyBaseUrl });
       }
     } catch (error) {
+      manager.unregisterClient();
       ctx.ui.notify(`headroom: unerwarteter Fehler — ${String(error)}`, "error");
     }
   });
@@ -95,7 +99,15 @@ export default function piHeadroom(pi: ExtensionAPI): void {
       }
 
       if (cmd === "restart") {
+        const clients = manager.liveClientCount();
+        if (clients > 1) {
+          ctx.ui.notify(`headroom: ${clients - 1} weitere pi-Instanz(en) nutzen den Proxy — kurze Unterbrechung durch restart`, "warning");
+        }
         manager.stopProxy({ waitForExit: true });
+        const outcome = await manager.ensureProxy(resolveUpstream(config, providers));
+        if (outcome === "failed") {
+          ctx.ui.notify(`headroom: Proxy konnte nicht neu gestartet werden (Port ${config.port})`, "warning");
+        }
       }
 
       const healthy = await manager.isHealthy();

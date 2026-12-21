@@ -22,3 +22,4 @@ ac
 tmux-ai-usage
 ghostty-shaders
 ^/\.gitignore$
+cache-trim

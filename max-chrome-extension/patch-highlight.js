@@ -89,16 +89,16 @@
     return IMG_MIME[extOf(path)] || "application/octet-stream";
   }
 
+  // Lines waiting for highlighting, in document order. They are rendered
+  // escaped first and highlighted in idle chunks so the tab stays responsive.
+  const hlJobs = [];
+
   function hl(code, lang) {
-    if (!code) return "";
-    if (!HEAVY && lang) {
-      try {
-        return hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
-      } catch (e) {
-        /* fällt unten auf escape zurück */
-      }
+    try {
+      return hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
+    } catch (e) {
+      return escapeHtml(code);
     }
-    return escapeHtml(code);
   }
 
   function parsePath(diffLine) {
@@ -125,10 +125,12 @@
   }
 
   function renderCode(kind, gutter, content, lang) {
+    const pending = !HEAVY && lang && content;
+    if (pending) hlJobs.push({ code: content, lang: lang });
     return (
       '<div class="phl-line phl-' + kind + '">' +
       '<span class="phl-gutter">' + gutter + "</span>" +
-      '<span class="phl-code hljs">' + hl(content, lang) + "</span>" +
+      '<span class="phl-code hljs"' + (pending ? " data-phl-hl" : "") + ">" + escapeHtml(content) + "</span>" +
       "</div>"
     );
   }
@@ -192,6 +194,9 @@
   let metaBuf = [];
   let openFile = false;
   let inHunk = false;
+  // Lines the current hunk still expects (null = unknown header format).
+  let oldLeft = null;
+  let newLeft = null;
   let lang = null;
   let curPath = null;
   let fileCount = 0;
@@ -260,12 +265,18 @@
         openFile = true;
       }
       inHunk = true;
+      const hm = line.match(/^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/);
+      oldLeft = hm ? (hm[1] === undefined ? 1 : +hm[1]) : null;
+      newLeft = hm ? (hm[2] === undefined ? 1 : +hm[2]) : null;
       out.push('<div class="phl-hunkheader">' + escapeHtml(line) + "</div>");
       continue;
     }
 
     if (inHunk) {
-      if (/^-- ?$/.test(line)) {
+      // "-- " is the mail signature only once the hunk is complete;
+      // inside it is a deleted line with the content "-" or "- ".
+      const hunkDone = oldLeft === null || (oldLeft <= 0 && newLeft <= 0);
+      if (hunkDone && /^-- ?$/.test(line)) {
         closeFile();
         metaBuf.push(line);
         continue;
@@ -278,10 +289,10 @@
         continue;
       }
       const c = line[0];
-      if (c === "+") { out.push(renderCode("add", "+", line.slice(1), lang)); continue; }
-      if (c === "-") { out.push(renderCode("del", "-", line.slice(1), lang)); continue; }
-      if (c === " ") { out.push(renderCode("ctx", " ", line.slice(1), lang)); continue; }
-      if (line === "") { out.push(renderCode("ctx", " ", "", lang)); continue; }
+      if (c === "+") { newLeft--; out.push(renderCode("add", "+", line.slice(1), lang)); continue; }
+      if (c === "-") { oldLeft--; out.push(renderCode("del", "-", line.slice(1), lang)); continue; }
+      if (c === " ") { oldLeft--; newLeft--; out.push(renderCode("ctx", " ", line.slice(1), lang)); continue; }
+      if (line === "") { oldLeft--; newLeft--; out.push(renderCode("ctx", " ", "", lang)); continue; }
       closeFile();
       metaBuf.push(line);
       continue;
@@ -404,19 +415,49 @@
   const highlightedHTML = toolbar("hl") + out.join("");
   const rawHTML = toolbar("raw") + '<pre class="phl-raw">' + escapeHtml(text) + "</pre>";
 
+  const schedule =
+    typeof requestIdleCallback === "function"
+      ? (fn) => requestIdleCallback(fn, { timeout: 500 })
+      : (fn) => setTimeout(fn, 0);
+
+  // Highlights the pending lines in short slices instead of one long task.
+  function highlightChunked(spans) {
+    let next = 0;
+    function step() {
+      const start = performance.now();
+      while (next < spans.length && performance.now() - start < 12) {
+        const job = hlJobs[next];
+        spans[next].innerHTML = hl(job.code, job.lang);
+        next++;
+      }
+      if (next < spans.length) schedule(step);
+    }
+    if (spans.length) schedule(step);
+  }
+
   function render() {
     document.documentElement.classList.add("phl-active");
     document.body.classList.add("phl-body");
     document.body.innerHTML = highlightedHTML;
     hydrateImages();
+    // static list: stays valid while the nodes are parked during raw mode
+    highlightChunked(document.body.querySelectorAll("[data-phl-hl]"));
 
     let mode = "hl";
+    // keeps the highlighted nodes while the raw view is shown
+    const parked = document.createDocumentFragment();
     document.body.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-phl-toggle]");
       if (!btn) return;
       mode = mode === "hl" ? "raw" : "hl";
-      document.body.innerHTML = mode === "hl" ? highlightedHTML : rawHTML;
-      if (mode === "hl") hydrateImages();
+      if (mode === "raw") {
+        parked.append(...document.body.childNodes);
+        document.body.innerHTML = rawHTML;
+      } else {
+        document.body.replaceChildren(parked);
+        // images decoded while parked were not attached yet
+        hydrateImages();
+      }
     });
   }
 

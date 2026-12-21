@@ -16,10 +16,10 @@ def escape: gsub("#"; "##");
 def percent_style:
   if . >= $crit then "fg=red" elif . >= $warn then "fg=yellow" else "default" end;
 
-[ .entries[]
+[ .entries[]?
   | . as $entry
-  | ($entry.id | split("@")) as $id
-  | (($id[1] // $id[0]) | escape) as $name
+  | (($entry.id // "") | tostring | split("@")) as $id
+  | (($id[1] // $id[0] // "?") | escape) as $name
   | [ $entry.metrics[]? | select(.headline == "percent" and .percent != null) ] as $metrics
   | ($entry.error != null) as $failed
   | if ($metrics | length) == 0 and ($failed | not) then empty

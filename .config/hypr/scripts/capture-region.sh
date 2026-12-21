@@ -40,20 +40,21 @@ JQ_MONITOR_GEO='
     end;
 '
 
-active_workspace() {
-  hyprctl monitors -j | jq -r '.[] | select(.focused == true) | .activeWorkspace.id'
+# Active workspace of every monitor: a region may be picked on any of them.
+active_workspaces() {
+  hyprctl monitors -j | jq -c '[.[].activeWorkspace.id]'
 }
 
 # Hidden group members and windows stacked at identical geometry collapse to
 # one rectangle: slurp cannot tell them apart, and duplicates would stall the
 # Tab cycle on the first copy.
 window_rects() {
-  hyprctl clients -j | jq -r --arg ws "$(active_workspace)" \
-    '[.[] | select(.workspace.id == ($ws | tonumber) and .hidden != true) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"] | unique[]'
+  hyprctl clients -j | jq -r --argjson ws "$(active_workspaces)" \
+    '[.[] | select((.workspace.id | IN($ws[])) and .hidden != true) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"] | unique[]'
 }
 
 monitor_rects() {
-  hyprctl monitors -j | jq -r --arg ws "$(active_workspace)" "${JQ_MONITOR_GEO} .[] | select(.activeWorkspace.id == (\$ws | tonumber)) | format_geo"
+  hyprctl monitors -j | jq -r "${JQ_MONITOR_GEO} .[] | format_geo"
 }
 
 get_rectangles() {

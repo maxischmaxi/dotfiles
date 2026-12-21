@@ -179,9 +179,10 @@ export class HeadroomManager {
     }
   }
 
-  private async waitForHealth(timeoutMs: number): Promise<boolean> {
+  private async waitForHealth(timeoutMs: number, aborted?: () => boolean): Promise<boolean> {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
+      if (aborted?.()) return false;
       if (await this.isHealthy()) return true;
       await sleep(HEALTH_POLL_MS);
     }
@@ -233,12 +234,19 @@ export class HeadroomManager {
       if (typeof logFd === "number") {
         try { closeSync(logFd); } catch { /* already closed */ }
       }
+      // A missing binary is reported asynchronously; without a listener it
+      // would crash pi.
+      let spawnFailed = false;
+      child.once("error", (error) => {
+        spawnFailed = true;
+        debug(`ensureProxy: spawn error ${String(error)}`);
+      });
       child.unref();
       if (typeof child.pid === "number") {
         writeFileSync(this.pidFile, `${child.pid}\n`, { mode: 0o600 });
       }
 
-      if (await this.waitForHealth(this.config.startupTimeoutMs)) {
+      if (await this.waitForHealth(this.config.startupTimeoutMs, () => spawnFailed)) {
         debug(`ensureProxy: started (pid ${child.pid})`);
         return "started";
       }
@@ -350,6 +358,12 @@ export class HeadroomManager {
     debug(`stopProxy: pid=${pid ?? "none"} waitForExit=${options.waitForExit} live=${options.waitForExit ? this.liveClientCount() : "n/a"}`);
     if (pid === undefined) return false;
 
+    // The pid may have been reused by an unrelated process.
+    if (!this.isProxyProcess(pid)) {
+      rmSync(this.pidFile, { force: true });
+      return false;
+    }
+
     try {
       process.kill(pid, "SIGTERM");
     } catch {
@@ -368,6 +382,16 @@ export class HeadroomManager {
       }
     }
     return true;
+  }
+
+  /** True if the pid still belongs to a headroom process. */
+  private isProxyProcess(pid: number): boolean {
+    try {
+      const cmdline = readFileSync(`/proc/${pid}/cmdline`, "utf-8").replaceAll("\0", " ");
+      return cmdline.includes("headroom") || cmdline.includes(this.config.headroomCommand);
+    } catch {
+      return false;
+    }
   }
 
   private readProxyPid(): number | undefined {

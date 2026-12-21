@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+#
+# cache-trim — keep ~/.cache (and the go cache on /stuff) from growing forever.
+#
+# Dry run by default: prints what each rule would free. `--apply` deletes.
+# Only touches caches that are rebuilt or downloaded again on demand.
+#
+#   cache-trim            show what would be freed
+#   cache-trim --apply    delete it
+#   cache-trim --top      largest entries in ~/.cache, for finding new rules
+#
+# Lives in ~/dotfiles (which is in PATH). Weekly run: cache-trim.timer.
+
+set -uo pipefail
+
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}"
+
+# files <days> <dir>   delete files not modified for <days>, then empty dirs.
+#                      For caches whose entries are independent of each other.
+# dirs  <days> <dir>   delete direct children of <dir> that hold no file newer
+#                      than <days>. For caches made of self-contained bundles.
+# yay   0      <dir>   delete build leftovers (src/, pkg/, downloads, built
+#                      packages) of every AUR package, keep the PKGBUILD clone.
+# cmd   <binary> <args...>   run the tool's own cleaner (only with --apply).
+RULES=(
+  "files 2   /stuff/cache/go-build"
+  "files 2   /stuff/cache/gotmp"
+  "files 30  $CACHE/go-build"
+  "files 30  $CACHE/golangci-lint"
+  "files 30  $CACHE/staticcheck"
+  "files 30  $CACHE/goimports"
+  "files 60  $CACHE/pip"
+  "files 60  $CACHE/yarn"
+  "files 60  $CACHE/zig"
+  "files 30  $CACHE/thumbnails"
+  "yay   0   $CACHE/yay"
+  "dirs  90  $CACHE/ms-playwright"
+  "dirs  90  $CACHE/puppeteer/chrome"
+  "dirs  90  $CACHE/puppeteer/chrome-headless-shell"
+  "files 90  $CACHE/electron"
+  "cmd uv cache prune"
+  "cmd pnpm store prune"
+)
+
+apply=0
+case "${1:-}" in
+  --apply) apply=1 ;;
+  --top)
+    du -xsh "$CACHE"/* 2>/dev/null | sort -rh | head -25
+    exit 0
+    ;;
+  "") ;;
+  *)
+    sed -n '3,13p' "$0" | sed 's/^# \{0,1\}//'
+    exit 1
+    ;;
+esac
+
+human() { numfmt --to=iec --suffix=B "${1:-0}"; }
+
+# sum of the sizes on stdin (bytes, one per line)
+total() { awk '{ s += $1 } END { printf "%d\n", s }'; }
+
+trim_files() {
+  local days=$1 dir=$2 bytes
+  bytes=$(find "$dir" -xdev -type f -mtime "+$days" -printf '%s\n' 2>/dev/null | total)
+  if ((apply)); then
+    find "$dir" -xdev -type f -mtime "+$days" -delete 2>/dev/null
+    find "$dir" -xdev -mindepth 1 -type d -empty -delete 2>/dev/null
+  fi
+  echo "$bytes"
+}
+
+trim_dirs() {
+  local days=$1 dir=$2 bytes=0 entry size
+  while IFS= read -r -d '' entry; do
+    # skip bundles that still hold a recent file
+    [[ -n $(find "$entry" -xdev -type f -mtime "-$days" -print -quit 2>/dev/null) ]] && continue
+    size=$(du -xsb "$entry" 2>/dev/null | cut -f1)
+    bytes=$((bytes + ${size:-0}))
+    ((apply)) && rm -rf -- "$entry"
+  done < <(find "$dir" -xdev -mindepth 1 -maxdepth 1 -print0 2>/dev/null)
+  echo "$bytes"
+}
+
+trim_yay() {
+  local dir=$2 bytes
+  local -a match=(-mindepth 2 -maxdepth 2 '(' -name src -o -name pkg -o -name '*.deb'
+    -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.zip' -o -name '*.pkg.tar.*'
+    -o -name '*.tar.gz' -o -name '*.tar.xz' -o -name '*.tar.zst' ')')
+  bytes=$(find "$dir" -xdev "${match[@]}" -print0 2>/dev/null | du -xcsb --files0-from=- 2>/dev/null | tail -1 | cut -f1)
+  ((apply)) && find "$dir" -xdev "${match[@]}" -exec rm -rf -- {} + 2>/dev/null
+  echo "${bytes:-0}"
+}
+
+sum=0
+for rule in "${RULES[@]}"; do
+  read -r kind a b <<<"$rule"
+  case "$kind" in
+    files | dirs | yay)
+      [[ -d $b ]] || continue
+      freed=$("trim_$kind" "$a" "$b")
+      sum=$((sum + freed))
+      printf '%10s  %-5s >%3sd  %s\n' "$(human "$freed")" "$kind" "$a" "${b/#$HOME/\~}"
+      ;;
+    cmd)
+      command -v "$a" >/dev/null || continue
+      if ((apply)); then
+        # shellcheck disable=SC2086 # b holds the arguments
+        "$a" $b >/dev/null 2>&1
+        printf '%10s  ran    %s %s\n' "" "$a" "$b"
+      else
+        printf '%10s  would run  %s %s\n' "" "$a" "$b"
+      fi
+      ;;
+  esac
+done
+
+if ((apply)); then
+  echo "freed $(human "$sum")"
+else
+  echo "would free $(human "$sum") (run with --apply)"
+fi

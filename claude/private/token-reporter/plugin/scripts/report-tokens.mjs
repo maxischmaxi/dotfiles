@@ -81,6 +81,10 @@ function debugLog(cfg, ...parts) {
 export function sumUsageFromText(text) {
   const totals = { input: 0, output: 0, cache_creation: 0, cache_read: 0, messages: 0 }
   const models = new Set()
+  // One API response spans several transcript lines with the same message.id;
+  // count each id once, the last line wins.
+  const usageById = new Map()
+  let anonymous = 0
 
   for (const line of String(text).split('\n')) {
     const trimmed = line.trim()
@@ -96,17 +100,21 @@ export function sumUsageFromText(text) {
     const role = message && message.role
     if (!usage || (event.type !== 'assistant' && role !== 'assistant')) continue
 
+    usageById.set(message.id || `anonymous-${anonymous++}`, usage)
+    if (message.model) models.add(message.model)
+  }
+
+  for (const usage of usageById.values()) {
     totals.input += usage.input_tokens || 0
     totals.output += usage.output_tokens || 0
     totals.cache_creation += usage.cache_creation_input_tokens || 0
     totals.cache_read += usage.cache_read_input_tokens || 0
     totals.messages += 1
-    if (message.model) models.add(message.model)
   }
 
   const total = totals.input + totals.output + totals.cache_creation + totals.cache_read
-  // Abgerechnete Input-Tokens: Cache-Writes zu 25 %, Cache-Reads zu 10 %.
-  const billed_input = Math.round(totals.input + totals.cache_creation * 0.25 + totals.cache_read * 0.1)
+  // Abgerechnete Input-Tokens: Cache-Writes zu 125 %, Cache-Reads zu 10 %.
+  const billed_input = Math.round(totals.input + totals.cache_creation * 1.25 + totals.cache_read * 0.1)
 
   return { ...totals, total, billed_input, models: [...models] }
 }
@@ -209,6 +217,9 @@ async function main() {
     return
   }
 
+  // Without a target there is nothing to do; skip transcript and git work.
+  if (!cfg.url && !flags.dryRun) return debugLog(cfg, 'keine URL konfiguriert -> No-Op')
+
   // Hook-Input aus CLI-Args (Test/Dry-Run) oder von stdin lesen.
   let hookInput = {}
   if (opts.transcript || flags.noStdin) {
@@ -253,8 +264,6 @@ async function main() {
     process.stdout.write(JSON.stringify(payload, null, 2) + '\n')
     return
   }
-
-  if (!cfg.url) return debugLog(cfg, 'keine URL konfiguriert -> No-Op')
 
   const result = await postReport(cfg, payload)
   debugLog(cfg, 'Report gesendet:', event, project.name, 'total=' + usage.total, JSON.stringify(result))

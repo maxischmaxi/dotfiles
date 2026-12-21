@@ -41,7 +41,7 @@ fi
 
 # Von außerhalb tmux attachen, von innen hinwechseln.
 if [[ -z $TMUX ]]; then
-    tmux attach-session -t "$selected_name"
+    tmux attach-session -t "=$selected_name"
 else
-    tmux switch-client -t "$selected_name"
+    tmux switch-client -t "=$selected_name"
 fi

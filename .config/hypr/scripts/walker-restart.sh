@@ -5,6 +5,10 @@
 
 pkill -x walker
 pkill -x elephant
-sleep 0.2
+# the new service exits right away while the old one still owns the name
+for _ in $(seq 1 40); do
+  pgrep -x walker >/dev/null || pgrep -x elephant >/dev/null || break
+  sleep 0.05
+done
 setsid elephant >/dev/null 2>&1 &
 setsid env GSK_RENDERER=cairo walker --gapplication-service >/dev/null 2>&1 &

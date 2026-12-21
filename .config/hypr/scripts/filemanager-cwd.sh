@@ -11,7 +11,7 @@ cwd=""
 if [[ -n $terminal_pid ]]; then
   # Youngest child of the terminal: with split panes or nested shells that is
   # the one the user is actually typing in.
-  shell_pid=$(pgrep -P "$terminal_pid" | tail -n1)
+  shell_pid=$(pgrep -n -P "$terminal_pid")
 
   if [[ -n $shell_pid ]]; then
     cwd=$(readlink -f "/proc/$shell_pid/cwd" 2>/dev/null)

@@ -44,15 +44,16 @@ def _reverse(value: Any, mapping: dict[str, str]) -> str:
 
 
 def _parse_value(raw: str) -> Any:
-    low = raw.lower()
-    if low in ("true", "on", "an", "1"):
-        return True
-    if low in ("false", "off", "aus", "0"):
-        return False
     try:
         return int(raw)
     except ValueError:
-        return raw
+        pass
+    low = raw.lower()
+    if low in ("true", "on", "an"):
+        return True
+    if low in ("false", "off", "aus"):
+        return False
+    return raw
 
 
 # --------------------------------------------------------------------------- #
@@ -175,13 +176,16 @@ def state() -> None:
 @app.command()
 def waybar() -> None:
     """Waybar-JSON ausgeben ({text, tooltip, class}). Für den Modul-`exec`."""
+    # Waybar needs valid JSON on every run, whatever goes wrong.
     try:
         dev = _selected()
         st = device.read_state(fast=True)
-    except ACError as e:
-        print(json.dumps({"text": "󰜗", "tooltip": f"AC: {e}", "class": "disconnected"}))
-        return
-    print(json.dumps(logic.format_waybar(st, dev), ensure_ascii=False))
+        out = logic.format_waybar(st, dev)
+    except typer.Exit:
+        out = {"text": "󰜗", "tooltip": "AC: nicht eingerichtet", "class": "disconnected"}
+    except Exception as e:
+        out = {"text": "󰜗", "tooltip": f"AC: {e}", "class": "disconnected"}
+    print(json.dumps(out, ensure_ascii=False))
 
 
 @app.command()

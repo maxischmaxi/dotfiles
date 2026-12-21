@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -118,12 +119,19 @@ def save_store(store: dict[str, Any]) -> None:
     home = config_home()
     home.mkdir(parents=True, exist_ok=True)
     path = devices_path()
-    path.write_text(json.dumps(store, indent=2, ensure_ascii=False))
     # devices.json enthält den Local Key -> nur für den Besitzer lesbar.
+    # mkstemp creates the file with 0600; replace keeps the write atomic.
+    fd, tmp = tempfile.mkstemp(dir=home, prefix=".devices.", suffix=".tmp")
     try:
-        path.chmod(0o600)
-    except OSError:
-        pass
+        with os.fdopen(fd, "w") as f:
+            f.write(json.dumps(store, indent=2, ensure_ascii=False))
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def selected_device(store: dict[str, Any] | None = None) -> dict[str, Any] | None:

@@ -79,8 +79,12 @@ function writeReviewFile(path, body) {
   }
 }
 
+function shellQuote(value) {
+  return `'${String(value).replaceAll("'", "'\\''")}'`;
+}
+
 function followUpHint(sessionId, cwd) {
-  return `To ask the reviewer a follow-up in the same session (it still holds the plan and the repository context it read):\ncd ${cwd} && pi --print --session-id ${sessionId} --model ${MODEL} --tools read,grep,find,ls "<your question>"`;
+  return `To ask the reviewer a follow-up in the same session (it still holds the plan and the repository context it read):\ncd ${shellQuote(cwd)} && pi --print --session-id ${sessionId} --model ${MODEL} --tools read,grep,find,ls "<your question>"`;
 }
 
 function failOpen(message, extra = {}) {

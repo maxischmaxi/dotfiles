@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Open in Neovim
+Exec=/home/max/dotfiles/open-in-editor.sh %u
+MimeType=x-scheme-handler/editor;
+NoDisplay=true
+Terminal=false

@@ -261,6 +261,8 @@ def set_fan(name: str, dev: dict[str, Any] | None = None, raw: bool = False) -> 
 def step_fan(delta: int, dev: dict[str, Any] | None = None, wrap: bool = False) -> str:
     dev = dev or _selected_dev()
     st = read_state()
+    if not st.get("online"):
+        raise ACError(f"Gerät nicht erreichbar: {st.get('error')}")
     order = [f for f in dev["fan_order"] if f in dev["fan_values"]]
     return set_fan(logic.step_in_list(st.get("fan"), order, delta, wrap=wrap), dev)
 
@@ -281,6 +283,8 @@ def set_mode(name: str, dev: dict[str, Any] | None = None, raw: bool = False) ->
 def next_mode(dev: dict[str, Any] | None = None) -> str:
     dev = dev or _selected_dev()
     st = read_state()
+    if not st.get("online"):
+        raise ACError(f"Gerät nicht erreichbar: {st.get('error')}")
     order = [m for m in dev["mode_order"] if m in dev["mode_values"]]
     return set_mode(logic.step_in_list(st.get("mode"), order, 1, wrap=True), dev)
 
@@ -293,6 +297,8 @@ def do_scroll(direction: str, dev: dict[str, Any] | None = None) -> tuple[str, A
         raise ACError(f"Gerät nicht erreichbar: {st.get('error')}")
     kind, delta = logic.plan_scroll(st, direction, dev)
     if kind == "temp":
+        if st.get("temp_set") is None:
+            raise ACError("Zieltemperatur unbekannt.")
         return ("temp", set_temp(int(st["temp_set"]) + delta, dev))
     order = [f for f in dev["fan_order"] if f in dev["fan_values"]]
     return ("fan", set_fan(logic.step_in_list(st.get("fan"), order, delta, wrap=False), dev))

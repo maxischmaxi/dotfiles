@@ -7,7 +7,7 @@
 typeset -U PATH path
 
 # --- nvm: LAZY (spart ~185ms Startup) --------------------------------
-# Default-Node (v24) sofort & billig in den PATH → node/npm/npx sind überall
+# Default-Node (nvm alias default) sofort & billig in den PATH → node/npm/npx sind überall
 # genau wie bisher (auch in Subprozessen), OHNE nvm.sh beim Start zu sourcen.
 # Das schwere nvm.sh wird erst geladen, wenn du `nvm ...` tatsächlich aufrufst.
 export NVM_DIR="$HOME/.config/nvm"

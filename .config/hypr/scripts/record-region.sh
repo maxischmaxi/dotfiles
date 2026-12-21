@@ -31,7 +31,7 @@ AUDIO=()
 mkdir -p "$OUTDIR"
 FILENAME="$OUTDIR/recording-$(date +%Y-%m-%d_%H-%M-%S).mp4"
 
-gpu-screen-recorder -w "$GEOMETRY" -k auto -f 60 -fm cfr \
+gpu-screen-recorder -w region -region "$GEOMETRY" -k auto -f 60 -fm cfr \
     -fallback-cpu-encoding yes "${AUDIO[@]}" -o "$FILENAME" &
 PID=$!
 echo "$PID" > "$PIDFILE"

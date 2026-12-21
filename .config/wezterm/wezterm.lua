@@ -50,13 +50,13 @@ config.hyperlink_rules = wezterm.default_hyperlink_rules()
 
 -- Dateipfad mit Zeile:Spalte (z.B. src/main.rs:42:10)
 table.insert(config.hyperlink_rules, {
-	regex = [[([\w\d_\-./]+\.[\w]+):(\d+):(\d+)]],
+	regex = [[([\w\d_\-./]+\.[A-Za-z_]\w*):(\d+):(\d+)]],
 	format = "editor://$1:$2:$3",
 })
 
 -- Dateipfad mit Zeile (z.B. src/main.rs:42)
 table.insert(config.hyperlink_rules, {
-	regex = [[([\w\d_\-./]+\.[\w]+):(\d+)]],
+	regex = [[([\w\d_\-./]+\.[A-Za-z_]\w*):(\d+)]],
 	format = "editor://$1:$2",
 })
 

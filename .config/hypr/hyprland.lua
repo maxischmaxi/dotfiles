@@ -114,26 +114,24 @@ hl.workspace_rule({
 })
 
 ------------------------------------------------------------------
--- exec (bei jedem Config-Load) — GTK-Theme-Settings
-------------------------------------------------------------------
-hl.exec_cmd('gsettings set org.gnome.desktop.interface color-scheme "prefer-dark"')
-hl.exec_cmd('gsettings set org.gnome.desktop.interface gtk-theme "Tokyonight-Dark"')
-hl.exec_cmd('gsettings set org.gnome.desktop.interface icon-theme "Tokyonight-Moon"')
--- "Terminal hier oeffnen" in GTK-Apps (Nautilus & Co). Stand vorher auf
--- xdg-terminal-exec, das gar nicht installiert ist — war also kaputt.
-hl.exec_cmd('gsettings set org.gnome.desktop.default-applications.terminal exec "ghostty"')
-hl.exec_cmd('gsettings set org.gnome.desktop.default-applications.terminal exec-arg "-e"')
-
-------------------------------------------------------------------
 -- Autostart (einmalig beim Hyprland-Start = vormals exec-once)
 ------------------------------------------------------------------
 hl.on("hyprland.start", function()
 	hl.exec_cmd("~/.config/hypr/scripts/pip-autofloat.py")
+	-- GTK theme settings; dconf keeps them, once per session is enough.
+	hl.exec_cmd('gsettings set org.gnome.desktop.interface color-scheme "prefer-dark"')
+	hl.exec_cmd('gsettings set org.gnome.desktop.interface gtk-theme "Tokyonight-Dark"')
+	hl.exec_cmd('gsettings set org.gnome.desktop.interface icon-theme "Tokyonight-Moon"')
+	-- "Open terminal here" in GTK apps (Nautilus & co).
+	hl.exec_cmd('gsettings set org.gnome.desktop.default-applications.terminal exec "ghostty"')
+	hl.exec_cmd('gsettings set org.gnome.desktop.default-applications.terminal exec-arg "-e"')
+	-- One command: the session target pulls in xdg-desktop-portal(-hyprland)
+	-- for screen sharing and must not start before the environment is imported.
 	hl.exec_cmd(
 		"dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE"
+			.. "; systemctl --user start hyprland-session.target"
+			.. "; systemctl --user start hypridle.service"
 	)
-	-- Zieht graphical-session.target hoch -> xdg-desktop-portal(-hyprland) -> Screen-Sharing
-	hl.exec_cmd("systemctl --user start hyprland-session.target")
 	hl.exec_cmd("swaync")
 	hl.exec_cmd("swayosd-server")
 	-- Auto-mounts removable drives so they show up in the file manager
@@ -142,7 +140,6 @@ hl.on("hyprland.start", function()
 	-- Prewarm the launcher: elephant indexes desktop files, walker keeps a
 	-- gapplication service around, so the first ALT+SPACE is not a cold start.
 	hl.exec_cmd("~/.config/hypr/scripts/walker-restart.sh")
-	hl.exec_cmd("systemctl --user start hypridle.service")
 	-- Xwayland: Samsung Odyssey (DP-2) als RandR-Primary setzen, damit X11-
 	-- Spiele (raylib/GLFW zentrieren beim Start aufs Primary) auf dem linken
 	-- Arbeits-Monitor landen statt auf dem ASUS rechts. Retry-Loop im Skript,
@@ -991,6 +988,8 @@ local function relinkSamsung(delay, reason)
 		hl.timer(function()
 			hl.monitor(samsungMonitor())
 			relinkLog(reason .. ": back to 240Hz")
+			-- the mode change drops the Xwayland primary output
+			hl.exec_cmd("~/.config/hypr/scripts/set-xwayland-primary.sh")
 		end, { timeout = 4000, type = "oneshot" })
 	end, { timeout = delay, type = "oneshot" })
 end
@@ -1059,7 +1058,7 @@ hl.window_rule({ match = { class = "^(dev\\.tensaku\\.Tensaku)$" }, center = tru
 hl.window_rule({ match = { class = "^(jetbrains-studio|com.mojang.minecraft)$" }, float = true })
 hl.window_rule({ match = { class = "^(jetbrains-studio|com.mojang.minecraft)$" }, no_anim = true })
 
-hl.window_rule({ match = { title = "(MMORPG|MMORPG – Welt-Editor)" }, float = true })
+hl.window_rule({ match = { title = "^MMORPG( – Welt-Editor)?$" }, float = true })
 
 -- Odin/raylib-Spiel (~/stuff/programming/minecraft): Sicherheitsnetz, falls
 -- das Fenster wider Erwarten off-screen landet. Der eigentliche Fix ist das
