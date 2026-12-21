@@ -54,9 +54,8 @@ if [[ -d "$HOME/go" ]]; then
     export GOPATH="$HOME/go"
     export GOPRIVATE=github.com/maxischmaxi/*
     export GOROOT="/usr/lib/go"
-    # Go-Cache auf die grosse Platte, wenn es sie gibt — sonst Go-Default
-    # (~/.cache/go-build). Ohne Guard wuerde Go auf einer Maschine ohne
-    # /stuff bei jedem Build auf ein nicht existierendes Verzeichnis zeigen.
+    # go cache on the big disk if it exists, otherwise the go default
+    # (~/.cache/go-build)
     [[ -d /stuff/cache ]] && export GOCACHE="/stuff/cache/go-build"
     [[ -d /stuff/cache ]] && export GOTMPDIR="/stuff/cache/gotmp"
     export PATH="$PATH:$HOME/go/bin"

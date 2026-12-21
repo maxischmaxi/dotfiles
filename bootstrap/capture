@@ -1,0 +1,287 @@
+#!/usr/bin/env bash
+#
+# capture — record what is installed on this machine and compare it with the repo.
+#
+#   capture               rewrite the generated lists in bootstrap/packages,
+#                         write the state directory, report drift
+#   capture --state-only  only write the state directory (daily timer); it sits
+#                         in ~/Documents and so ends up in the restic backup
+#   capture --check       only report drift, exit 1 when there is any
+
+set -euo pipefail
+# shellcheck source-path=SCRIPTDIR source=lib.sh
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+export NVM_DIR=${NVM_DIR:-$HOME/.config/nvm}
+export PATH=$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:/usr/bin:$PATH
+
+MODE=${1:-update}
+STATE_DIR=${SYSTEM_STATE_DIR:-$HOME/Documents/system-state}
+GENERATED=(pacman aur optdeps cargo go npm node pipx)
+# enabled on every Arch install, or pulled in by another unit's Also=
+DEFAULT_UNITS=(getty@.service remote-fs.target systemd-userdbd.socket
+    systemd-resolved-monitor.socket systemd-resolved-varlink.socket)
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+DRIFT=()
+drift() { DRIFT+=("$*"); }
+
+# drop packages that are hardware bound or not wanted on a new machine
+wanted() {
+    grep -vxFf <(
+        list "$PKG_DIR/hardware.txt"
+        list "$PKG_DIR/ignore.txt"
+    ) || true
+}
+
+npm_root() {
+    local v
+    v=$(cat "$NVM_DIR/alias/default" 2>/dev/null) || return 1
+    find "$NVM_DIR/versions/node" -maxdepth 3 -path "*/$v*/lib/node_modules" 2>/dev/null | sort -V | tail -1
+}
+
+# current lists go to $tmp; a list whose tool is missing keeps the repo version
+generate() {
+    local name root d n
+    for name in "${GENERATED[@]}"; do
+        cp "$PKG_DIR/$name.txt" "$tmp/$name.txt" 2>/dev/null || : >"$tmp/$name.txt"
+    done
+
+    pacman -Qqen | wanted >"$tmp/pacman.txt"
+    pacman -Qqem | wanted >"$tmp/aur.txt"
+    # dependencies nothing requires, kept for a feature: docker, npm, ...
+    comm -23 <(pacman -Qdttq | sort) <(pacman -Qdtq | sort) | wanted >"$tmp/optdeps.txt"
+
+    if command -v cargo >/dev/null; then
+        # crates installed from a local path are skipped
+        cargo install --list | awk '/^[^ ]/ && !/\(/ {print $1}' >"$tmp/cargo.txt"
+    fi
+    if command -v go >/dev/null && [[ -d $HOME/go/bin ]]; then
+        for d in "$HOME"/go/bin/*; do
+            go version -m "$d" 2>/dev/null | awk -v n="${d##*/}" '
+                $1 == "path" { p = $2 }
+                $1 == "build" && $2 ~ /^-tags=/ { t = substr($2, 7) }
+                END { if (p) print n, p (t ? " " t : "") }'
+        done >"$tmp/go.txt"
+    fi
+    if root=$(npm_root) && [[ -n $root ]]; then
+        for d in "$root"/* "$root"/@*/*; do
+            # symlinks are npm links to local projects
+            [[ -d $d && ! -L $d ]] || continue
+            n=${d#"$root"/}
+            case $n in
+            npm | corepack) continue ;;
+            @*/*) ;;
+            @*) continue ;;
+            esac
+            echo "$n"
+        done | sort >"$tmp/npm.txt"
+        cat "$NVM_DIR/alias/default" >"$tmp/node.txt"
+    fi
+    if command -v pipx >/dev/null; then
+        pipx list --short 2>/dev/null | awk '{print $1}' >"$tmp/pipx.txt"
+    fi
+}
+
+# lines only in the first / only in the second list
+diff_lists() { # label repo-file current-file [state]
+    local line state=${4:-installed}
+    while read -r line; do
+        drift "$1: $state but not in the repo list: $line"
+    done < <(comm -13 <(list "$2" | sort) <(list "$3" | sort))
+    while read -r line; do
+        drift "$1: in the repo list but not $state: $line"
+    done < <(comm -23 <(list "$2" | sort) <(list "$3" | sort))
+}
+
+check_lists() {
+    local name
+    for name in "${GENERATED[@]}"; do
+        diff_lists "$name" "$PKG_DIR/$name.txt" "$tmp/$name.txt"
+    done
+}
+
+check_hand_lists() {
+    local line
+    if same_board; then
+        # pacman -T also accepts a package that provides the name
+        while read -r line; do
+            drift "hardware: in the repo list but not installed: $line"
+        done < <(list "$PKG_DIR/hardware.txt" | xargs -r pacman -T 2>/dev/null || true)
+    fi
+
+    if command -v uv >/dev/null; then
+        uv tool list 2>/dev/null | awk '/^[^- ]/ {print $1}' | grep -vx ac >"$tmp/uv-now.txt" || true
+        list "$PKG_DIR/uv.txt" | awk '{print $1}' >"$tmp/uv-repo.txt"
+        diff_lists uv "$tmp/uv-repo.txt" "$tmp/uv-now.txt"
+    fi
+
+    {
+        list "$UNIT_DIR/system.txt"
+        same_board && list "$UNIT_DIR/hardware.txt"
+        printf '%s\n' "${DEFAULT_UNITS[@]}"
+    } >"$tmp/units-repo.txt"
+    systemctl list-unit-files --state=enabled --no-legend 2>/dev/null | awk '{print $1}' >"$tmp/units-now.txt"
+    if [[ -s $tmp/units-now.txt ]]; then
+        if ! same_board; then
+            grep -vxFf <(list "$UNIT_DIR/hardware.txt") "$tmp/units-now.txt" >"$tmp/units-other.txt" || true
+            mv "$tmp/units-other.txt" "$tmp/units-now.txt"
+        fi
+        diff_lists "system units" "$tmp/units-repo.txt" "$tmp/units-now.txt" enabled
+    fi
+
+    # user units count as enabled when a link in a .wants directory resolves
+    find "$HOME/.config/systemd/user" -path '*.wants/*' -xtype f -printf '%f\n' 2>/dev/null |
+        grep -v '^git-maintenance@' >"$tmp/user-now.txt" || true
+    diff_lists "user units" "$UNIT_DIR/user.txt" "$tmp/user-now.txt" enabled
+}
+
+check_tree() { # system|hardware
+    local src=$BOOT_DIR/$1 f rel
+    while IFS= read -r -d '' f; do
+        rel=${f#"$src"}
+        if [[ ! -e $ROOT$rel ]]; then
+            drift "$1: missing on this machine: $rel"
+        elif ! cmp -s "$f" "$ROOT$rel"; then
+            drift "$1: differs from the repo: $rel"
+        fi
+    done < <(find "$src" -type f -print0 | sort -z)
+}
+
+# shellcheck disable=SC2329
+check_edit() { # file regex sed-program
+    grep -Eq -e "$2" "$ROOT$1" 2>/dev/null || drift "edit missing in $1 (expected a line matching $2)"
+}
+
+# files in /etc that no package owns and the repo does not track, plus
+# package files that were changed without an edit in lib.sh
+check_etc() {
+    local f covered
+    covered=$(
+        declare -f edits_pacman edits_system edits_hardware | grep -oE '/etc/[^ ;]+' | sort -u
+    )
+    {
+        comm -23 <(find /etc -type f 2>/dev/null | sort) <(pacman -Qlq | sort -u)
+        pacman -Qii 2>/dev/null | awk '$NF == "[modified]" {print $(NF - 1)}'
+    } | sort -u | { grep -vEf <(list "$BOOT_DIR/etc-ignore.txt") || true; } | while read -r f; do
+        [[ -e $BOOT_DIR/system$f || -e $BOOT_DIR/hardware$f ]] && continue
+        grep -qxF "$f" <<<"$covered" && continue
+        echo "$f"
+    done >"$tmp/etc-untracked.txt"
+    while read -r f; do
+        drift "/etc: changed here, neither in the repo nor in etc-ignore.txt: $f"
+    done <"$tmp/etc-untracked.txt"
+}
+
+write_state() {
+    local out=$tmp/state root f
+    mkdir -p "$out"
+    cp "$tmp"/{pacman,aur,optdeps,cargo,go,npm,node,pipx}.txt "$out/"
+    pacman -Q >"$out/packages-all-versions.txt"
+    pacman -Qm >"$out/packages-foreign-versions.txt"
+    {
+        echo "# cargo install --list"
+        cargo install --list 2>/dev/null || true
+        echo
+        echo "# rustup toolchain list"
+        rustup toolchain list 2>/dev/null || true
+        echo
+        echo "# go tools (binary, module, version)"
+        for f in "$HOME"/go/bin/*; do
+            go version -m "$f" 2>/dev/null | awk -v n="${f##*/}" '$1 == "mod" {print n, $2, $3}'
+        done
+        echo
+        echo "# npm globals"
+        if root=$(npm_root) && [[ -n $root ]]; then
+            for f in "$root"/*/package.json "$root"/@*/*/package.json; do
+                [[ -r $f ]] && jq -r '"\(.name) \(.version)"' "$f"
+            done
+        fi
+        echo
+        echo "# uv tool list"
+        uv tool list 2>/dev/null || true
+        echo
+        echo "# pipx list --short"
+        pipx list --short 2>/dev/null || true
+    } >"$out/tools-versions.txt"
+    {
+        echo "# enabled system units"
+        systemctl list-unit-files --state=enabled --no-legend 2>/dev/null | awk '{print $1}'
+        echo
+        echo "# enabled user units"
+        systemctl --user list-unit-files --state=enabled --no-legend 2>/dev/null | awk '{print $1}'
+    } >"$out/units.txt"
+    # downloaded binaries and own scripts that no package manager knows about
+    find "$HOME/.local/bin" -maxdepth 1 -mindepth 1 -printf '%f\t%s bytes\t%l\n' 2>/dev/null | sort >"$out/local-bin.txt"
+    {
+        echo "captured: $(date '+%Y-%m-%d %H:%M:%S %z')"
+        echo "host: $(uname -n)"
+        echo "kernel: $(uname -r)"
+        echo "board: $(cat /sys/class/dmi/id/board_name 2>/dev/null)"
+        echo "bios: $(cat /sys/class/dmi/id/bios_version 2>/dev/null)"
+        echo "cpu: $(awk -F': ' '/^model name/ {print $2; exit}' /proc/cpuinfo)"
+        echo "cmdline: $(cat /proc/cmdline)"
+        echo "dotfiles: $(git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null)"
+        echo
+        echo "# lsblk"
+        lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS,MODEL 2>/dev/null || true
+        echo
+        echo "# /etc/fstab"
+        grep -vE '^\s*(#|$)' /etc/fstab || true
+    } >"$out/system.txt"
+    if ((${#DRIFT[@]})); then
+        printf '%s\n' "${DRIFT[@]}" >"$out/drift.txt"
+    else
+        echo "no drift" >"$out/drift.txt"
+    fi
+
+    mkdir -p "$STATE_DIR"
+    rm -f "$STATE_DIR"/*.txt
+    cp "$out"/*.txt "$STATE_DIR/"
+}
+
+case $MODE in
+update | --state-only | --check) ;;
+*)
+    sed -n '3,9s/^# \{0,1\}//p' "$0"
+    exit 1
+    ;;
+esac
+
+generate
+if [[ $MODE == update ]]; then
+    for name in "${GENERATED[@]}"; do
+        cmp -s "$tmp/$name.txt" "$PKG_DIR/$name.txt" && continue
+        if [[ -e $PKG_DIR/$name.txt ]]; then
+            info "packages/$name.txt:"
+            diff <(list "$PKG_DIR/$name.txt") "$tmp/$name.txt" | sed -n 's/^[<>]/     &/p' || true
+        fi
+        cp "$tmp/$name.txt" "$PKG_DIR/$name.txt"
+        info "updated packages/$name.txt"
+    done
+else
+    check_lists
+fi
+check_hand_lists
+check_tree system
+edits_pacman check_edit
+edits_system check_edit
+if same_board; then
+    check_tree hardware
+    edits_hardware check_edit
+fi
+check_etc
+
+[[ $MODE == --check ]] || write_state
+
+if ((${#DRIFT[@]})); then
+    [[ $MODE == --state-only ]] || {
+        say "drift between this machine and the repo (${#DRIFT[@]})"
+        printf '   %s\n' "${DRIFT[@]}"
+    }
+    [[ $MODE == --check ]] && exit 1
+else
+    [[ $MODE == --state-only ]] || info "no drift"
+fi
+exit 0

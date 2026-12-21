@@ -1,0 +1,11 @@
+# User units to enable. Maintained by hand, capture reports differences.
+hyprpolkitagent.service
+pipewire.service
+pipewire.socket
+pipewire-pulse.service
+pipewire-pulse.socket
+wireplumber.service
+ydotool.service
+cache-trim.timer
+documents-backup.timer
+system-state.timer

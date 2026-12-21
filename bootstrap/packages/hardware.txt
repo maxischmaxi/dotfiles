@@ -1,0 +1,11 @@
+# Packages for this board, CPU and GPU. Maintained by hand, installed by
+# "bootstrap hardware" only. capture keeps them out of the generated lists.
+amd-ucode
+nvidia-open-dkms
+nvidia-settings
+nvidia-container-toolkit
+libva-nvidia-driver
+opencl-nvidia
+libxnvctrl
+coolercontrol
+nct6687d-dkms-git

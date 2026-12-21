@@ -1,0 +1,9 @@
+[Unit]
+Description=Hyprland idle daemon (started from hyprland.lua)
+Documentation=https://wiki.hyprland.org/Hypr-Ecosystem/hypridle
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/hypridle
+Restart=on-failure
+RestartSec=2

@@ -1,0 +1,47 @@
+; XDG git config — merged with ~/.gitconfig automatically.
+; Tracked in ~/dotfiles, linked here by stow.
+
+[user]
+	email = max@jeschek.dev
+	name = maxischmaxi
+[init]
+	defaultBranch = main
+[core]
+	editor = nvim
+	fileMode = false
+	pager = delta
+	untrackedCache = true
+[interactive]
+	diffFilter = delta --color-only
+[delta]
+	navigate = true
+	line-numbers = true
+	side-by-side = true
+[merge]
+	conflictstyle = zdiff3
+[pull]
+	rebase = true
+[rerere]
+	enabled = true
+[config]
+	ignorecase = false
+[alias]
+    history = !git for-each-ref --sort=committerdate refs/heads/ --format='%(color: red)%(committerdate:short) %(color: cyan)%(refname:short)'
+	yolo = !git add -A && git commit -am \"`curl -sL http://whatthecommit.com/index.txt`\" && git push -f origin main
+	conflicts = !rg -n --hidden -g \"!.git\" \"^(<<<<<<< .*|=======|>>>>>>> .*)$\"
+	dft = -c diff.external=difft -c core.pager=less diff
+	dfts = -c diff.external=difft -c core.pager=less show --ext-diff
+	dftl = -c diff.external=difft -c core.pager=less log -p --ext-diff
+[credential "https://github.com"]
+	helper =
+	helper = !/usr/bin/gh auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !/usr/bin/gh auth git-credential
+[filter "lfs"]
+	required = true
+	clean = git-lfs clean -- %f
+	smudge = git-lfs smudge -- %f
+	process = git-lfs filter-process
+[checkout]
+	defaultRemote = origin

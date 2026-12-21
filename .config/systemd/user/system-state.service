@@ -1,0 +1,8 @@
+[Unit]
+Description=Record installed packages and tool versions in ~/Documents/system-state
+
+[Service]
+Type=oneshot
+ExecStart=%h/dotfiles/bootstrap/capture --state-only
+Nice=10
+IOSchedulingClass=idle

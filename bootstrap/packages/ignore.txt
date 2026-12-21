@@ -1,0 +1,7 @@
+# Installed on the current machine but not wanted on a new one. Maintained
+# by hand; capture keeps them out of the generated lists.
+
+# gone from the AUR, replaced by "coolercontrol" from the official repos
+coolercontrol-bin
+# gone from the AUR, gsutil ships with google-cloud-cli
+google-cloud-cli-gsutil

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# backup ~/Documents to hetzner via restic (encrypted, versioned)
+set -euo pipefail
+source "$HOME/.config/documents-backup/env"
+SRC="$HOME/Documents"
+SFTP_OPTS=(-o sftp.args="-o ConnectTimeout=15 -o BatchMode=yes")
+
+cmd="${1:-run}"; shift || true
+case "$cmd" in
+  run)
+    restic "${SFTP_OPTS[@]}" backup "$SRC" --tag auto --exclude-caches
+    restic "${SFTP_OPTS[@]}" forget --prune --tag auto \
+      --keep-last 10 --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --keep-yearly 5
+    ;;
+  check)     restic "${SFTP_OPTS[@]}" check "$@" ;;
+  snapshots) restic "${SFTP_OPTS[@]}" snapshots "$@" ;;
+  ls)        restic "${SFTP_OPTS[@]}" ls "${1:-latest}" ;;
+  restore)   # usage: documents-backup restore [snapshot] [--include <path>] ; restores to ~/Documents-restore
+    snap="${1:-latest}"; shift || true
+    restic "${SFTP_OPTS[@]}" restore "$snap" --target "$HOME/Documents-restore" "$@"
+    echo "restored to $HOME/Documents-restore" ;;
+  mount)     mkdir -p "$HOME/Documents-mnt"; restic "${SFTP_OPTS[@]}" mount "$HOME/Documents-mnt" ;;
+  restic)    restic "${SFTP_OPTS[@]}" "$@" ;;
+  *) echo "usage: documents-backup [run|check|snapshots|ls|restore|mount|restic ...]"; exit 1 ;;
+esac

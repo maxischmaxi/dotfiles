@@ -1,0 +1,15 @@
+avisynthplus
+docker
+evince
+frei0r-plugins
+glib2-devel
+gst-plugin-gtk
+ladspa
+libdvdcss
+llvm21
+npm
+opencl-headers
+qt5-x11extras
+qt6-sensors
+rtkit
+xorg-xset

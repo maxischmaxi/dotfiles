@@ -1,0 +1,5 @@
+# Disable autosuspend for USB Hub that Logitech headset is connected to
+ACTION=="add", SUBSYSTEM=="usb", ATTR{product}=="USB2.1 Hub", ATTR{power/control}="on"
+
+# Disable autosuspend for Logitech PRO X Gaming Headset
+ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="0aaa", ATTR{power/control}="on"

@@ -1,0 +1,524 @@
+#!/usr/bin/env bash
+#
+# bootstrap — rebuild this machine from the dotfiles repo on a fresh Arch install.
+#
+#   bootstrap all             every step below, in order
+#   bootstrap <step>...       single steps; each one is safe to repeat
+#   bootstrap hardware        same board and GPU only, not part of "all"
+#   bootstrap -n <step>...    dry run: show what would change
+#
+# Run as the normal user; sudo is called where needed. See README.md.
+
+set -euo pipefail
+# shellcheck source-path=SCRIPTDIR source=lib.sh
+source "$(dirname "$(readlink -f "$0")")/lib.sh"
+
+STEPS=(pacman packages dotfiles aur system ollama tools editor user-units check)
+DRY=0
+NOCONFIRM=()
+[[ -n ${BOOTSTRAP_NOCONFIRM:-} ]] && NOCONFIRM=(--noconfirm)
+NEW_UNITS=()
+
+usage() {
+    sed -n '3,10s/^# \{0,1\}//p' "$0"
+    printf '\nsteps: %s\n' "${STEPS[*]}"
+}
+
+real() { [[ -z $ROOT ]]; }
+
+# run a command that changes the machine
+run() {
+    if ((DRY)); then
+        info "would run: $*"
+    else
+        "$@"
+    fi
+}
+
+as_root() {
+    if [[ -n $ROOT ]]; then "$@"; else sudo "$@"; fi
+}
+
+changed() {
+    local c
+    for c in "${CHANGED[@]}"; do
+        [[ $c == "$1"* ]] && return 0
+    done
+    return 1
+}
+
+apply_edit() { # file regex sed-program
+    local f=$ROOT$1
+    [[ -f $f ]] || {
+        warn "$1 is missing, edit skipped"
+        return 0
+    }
+    grep -Eq -e "$2" "$f" && return 0
+    if ((DRY)); then
+        info "would edit $1: $3"
+        return 0
+    fi
+    as_root sed -i -E -e "$3" "$f"
+    if grep -Eq -e "$2" "$f"; then
+        info "edited $1"
+        CHANGED+=("$1")
+    else
+        warn "$1: edit did not apply, expected a line matching $2"
+    fi
+}
+
+# copy bootstrap/<tree>/ onto the root filesystem, owned by root
+install_tree() {
+    local src=$BOOT_DIR/$1 f rel mode
+    while IFS= read -r -d '' f; do
+        rel=${f#"$src"}
+        cmp -s "$f" "$ROOT$rel" && continue
+        if ((DRY)); then
+            info "would install $rel"
+            continue
+        fi
+        mode=644
+        [[ -x $f ]] && mode=755
+        as_root install -D -m "$mode" "$f" "$ROOT$rel"
+        info "installed $rel"
+        CHANGED+=("$rel")
+    done < <(find "$src" -type f -print0 | sort -z)
+}
+
+enable_units() { # --system|--user unit...
+    local scope=$1 unit ctl=(systemctl "$1")
+    shift
+    [[ $scope == --system ]] && ctl=(sudo systemctl)
+    for unit in "$@"; do
+        systemctl "$scope" is-enabled -q "$unit" 2>/dev/null && continue
+        if ((DRY)); then
+            info "would enable $unit"
+        elif "${ctl[@]}" enable -q "$unit" 2>/dev/null; then
+            info "enabled $unit"
+            NEW_UNITS+=("$unit")
+        else
+            warn "could not enable $unit (package missing?)"
+        fi
+    done
+}
+
+rebuild_initramfs() {
+    if changed /etc/mkinitcpio.conf || changed /etc/modprobe.d/; then
+        run sudo mkinitcpio -P || warn "mkinitcpio failed"
+    fi
+}
+
+AUR_FOUND=()
+aur_existing() { # sets AUR_FOUND to the names that exist in the AUR
+    local args=() n json
+    AUR_FOUND=()
+    for n in "$@"; do args+=(--data-urlencode "arg[]=$n"); done
+    json=$(curl -fsSG --max-time 30 https://aur.archlinux.org/rpc/v5/info "${args[@]}") || {
+        warn "AUR not reachable"
+        return 0
+    }
+    mapfile -t AUR_FOUND < <(jq -r '.results[].Name' <<<"$json" | sort -u)
+}
+
+need_yay() {
+    command -v yay >/dev/null && return 0
+    say "building yay"
+    local dir
+    dir=$(mktemp -d)
+    git clone --depth 1 https://aur.archlinux.org/yay-bin.git "$dir/yay-bin"
+    (cd "$dir/yay-bin" && makepkg -si --noconfirm)
+    rm -rf "$dir"
+}
+
+# install from the official repos or the AUR, whichever has the name
+install_packages() { # [--asdeps] names...
+    local flag=() p
+    if [[ ${1:-} == --asdeps ]]; then
+        flag=(--asdeps)
+        shift
+    fi
+    (($#)) || return 0
+    local -a want=() missing=() repo=() rest=() unknown=()
+    mapfile -t want < <(printf '%s\n' "$@" | sort -u)
+    mapfile -t missing < <(pacman -T "${want[@]}" || true)
+    ((${#missing[@]})) || {
+        info "all ${#want[@]} packages are installed"
+        return 0
+    }
+    mapfile -t repo < <(comm -12 <(printf '%s\n' "${missing[@]}") <(pacman -Slq | sort -u))
+    mapfile -t rest < <(comm -23 <(printf '%s\n' "${missing[@]}") <(pacman -Slq | sort -u))
+    AUR_FOUND=()
+    if ((${#rest[@]})); then
+        aur_existing "${rest[@]}"
+        mapfile -t unknown < <(comm -23 <(printf '%s\n' "${rest[@]}") <(printf '%s\n' "${AUR_FOUND[@]}"))
+    fi
+    info "${#want[@]} listed, ${#missing[@]} missing: ${#repo[@]} from the repos, ${#AUR_FOUND[@]} from the AUR"
+    if ((DRY)); then
+        ((${#missing[@]})) && info "would install: ${missing[*]}"
+    else
+        if ((${#repo[@]})); then
+            sudo pacman -S --needed "${NOCONFIRM[@]}" "${flag[@]}" "${repo[@]}"
+        fi
+        if ((${#AUR_FOUND[@]})); then
+            need_yay
+            yay -S --needed --answerclean None --answerdiff None "${NOCONFIRM[@]}" "${flag[@]}" "${AUR_FOUND[@]}"
+        fi
+    fi
+    for p in "${unknown[@]}"; do
+        warn "not in the repositories or the AUR: $p"
+    done
+}
+
+clone() { # url dir
+    [[ -d $2 ]] && return 0
+    run git clone --depth 1 "$1" "$2"
+}
+
+step_pacman() {
+    say "pacman: options, multilib, ladybird repository"
+    edits_pacman apply_edit
+    real || return 0
+    if ! pacman-key --list-keys "$LADYBIRD_KEY" &>/dev/null; then
+        run sudo pacman-key --add "$BOOT_DIR/keys/ladybird.asc"
+        run sudo pacman-key --lsign-key "$LADYBIRD_KEY"
+    fi
+    run sudo pacman -Syu "${NOCONFIRM[@]}"
+}
+
+step_packages() {
+    say "packages from the official repositories"
+    # shellcheck disable=SC2046
+    install_packages $(list "$PKG_DIR/pacman.txt")
+    # only optional dependencies of something else, but in use
+    # shellcheck disable=SC2046
+    install_packages --asdeps $(list "$PKG_DIR/optdeps.txt")
+}
+
+step_aur() {
+    say "packages from the AUR"
+    # shellcheck disable=SC2046
+    install_packages $(list "$PKG_DIR/aur.txt")
+}
+
+step_dotfiles() {
+    say "dotfiles: stow, shell and tmux plugins"
+    command -v stow >/dev/null || die "stow is missing, run the packages step first"
+    [[ $REPO_DIR == "$HOME/dotfiles" ]] || die "the repo has to live in ~/dotfiles (it is in $REPO_DIR)"
+    cd "$REPO_DIR"
+
+    # plain files in the way (a fresh ~/.zshrc, ...) move to a backup directory
+    local backup target
+    backup=$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)
+    while read -r target; do
+        [[ -e $HOME/$target || -L $HOME/$target ]] || continue
+        [[ -d $HOME/$target && ! -L $HOME/$target ]] && die "$HOME/$target is a directory, move it away by hand"
+        if ((DRY)); then
+            info "would move ~/$target to $backup"
+            continue
+        fi
+        mkdir -p "$backup/$(dirname "$target")"
+        mv "$HOME/$target" "$backup/$target"
+        info "moved ~/$target to $backup"
+    done < <(stow -n . 2>&1 | sed -nE \
+        -e 's/.* over existing target (.+) since neither .*/\1/p' \
+        -e 's/.*existing target is not owned by stow: (.+)$/\1/p')
+    run stow .
+
+    # the editable source of the ac tool; "ac" itself is not stowed
+    [[ -e $HOME/.config/ac ]] || run ln -s "$REPO_DIR/ac" "$HOME/.config/ac"
+
+    clone https://github.com/Aloxaf/fzf-tab "$HOME/.zsh/plugins/fzf-tab"
+    clone https://github.com/zsh-users/zsh-syntax-highlighting "$HOME/.zsh/plugins/zsh-syntax-highlighting"
+
+    local tpm=$HOME/.config/tmux/plugins/tpm started=0
+    if [[ ! -d $tpm ]] && command -v tmux >/dev/null; then
+        clone https://github.com/tmux-plugins/tpm "$tpm"
+        if ! ((DRY)); then
+            tmux has-session 2>/dev/null || {
+                tmux new-session -d -s bootstrap && started=1
+            }
+            "$tpm/bin/install_plugins" >/dev/null || warn "tmux plugins not installed, press prefix + I in tmux"
+            ((started)) && tmux kill-session -t bootstrap
+        fi
+    fi
+    return 0
+}
+
+step_system() {
+    say "system configuration"
+    install_tree system
+    edits_system apply_edit
+    real || return 0
+
+    changed /etc/locale.gen && run sudo locale-gen
+    [[ $(readlink /etc/localtime) == /usr/share/zoneinfo/Europe/Berlin ]] ||
+        run sudo ln -sfn /usr/share/zoneinfo/Europe/Berlin /etc/localtime
+    [[ $(readlink /etc/resolv.conf) == /run/systemd/resolve/stub-resolv.conf ]] ||
+        run sudo ln -sfn /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf ||
+        warn "could not link /etc/resolv.conf to the resolved stub"
+
+    local g me groups
+    me=$(id -un)
+    groups=" $(id -nG) "
+    for g in docker input; do
+        [[ $groups == *" $g "* ]] && continue
+        getent group "$g" >/dev/null || {
+            warn "group $g does not exist yet"
+            continue
+        }
+        run sudo usermod -aG "$g" "$me"
+    done
+    [[ $(getent passwd "$me" | cut -d: -f7) == /usr/bin/zsh ]] || run sudo chsh -s /usr/bin/zsh "$me"
+
+    # apply what can be applied without a reboot
+    run sudo systemctl daemon-reload || warn "systemctl daemon-reload failed"
+    run sudo sysctl -q --system || warn "sysctl --system failed"
+    changed /etc/udev/rules.d/ && { run sudo udevadm control --reload || warn "udev reload failed"; }
+    rebuild_initramfs
+
+    # shellcheck disable=SC2046
+    enable_units --system $(list "$UNIT_DIR/system.txt")
+}
+
+step_hardware() {
+    say "hardware: MSI X870E board, Zen 4 CPU, nvidia GPU"
+    same_board || warn "this is not the $HARDWARE_BOARD, check every file in bootstrap/hardware first"
+    # shellcheck disable=SC2046
+    install_packages $(list "$PKG_DIR/hardware.txt")
+    install_tree hardware
+    edits_hardware apply_edit
+    real || return 0
+    run sudo systemctl daemon-reload || warn "systemctl daemon-reload failed"
+    rebuild_initramfs
+    # shellcheck disable=SC2046
+    enable_units --system $(list "$UNIT_DIR/hardware.txt")
+    check_kernel_params "${KERNEL_PARAMS_HW[@]}"
+}
+
+step_ollama() {
+    say "ollama, started on demand by ollama-proxy.socket"
+    if [[ ! -x /usr/local/bin/ollama ]]; then
+        if ((DRY)); then
+            info "would run the installer from https://ollama.com/install.sh"
+            return 0
+        fi
+        curl -fsSL https://ollama.com/install.sh | sh
+    fi
+    # the installer enables the service; the socket starts it instead
+    if systemctl is-enabled -q ollama.service 2>/dev/null; then
+        run sudo systemctl disable --now ollama.service
+    fi
+}
+
+step_tools() {
+    # no "cmd | grep -q" here: under pipefail grep leaving early fails the pipeline
+    local name args argv crate pkg tags have
+
+    say "rust toolchains and cargo tools"
+    if command -v rustup >/dev/null; then
+        have=$(rustup toolchain list 2>/dev/null || true)
+        [[ $have == *stable*"(active"* || $have == *stable*"(default"* ]] || run rustup default stable
+        [[ $have == *nightly* ]] || run rustup toolchain install nightly
+        [[ $(rustup target list --installed 2>/dev/null) == *wasm32-unknown-unknown* ]] ||
+            run rustup target add wasm32-unknown-unknown
+        have=$(cargo install --list 2>/dev/null || true)
+        for crate in $(list "$PKG_DIR/cargo.txt"); do
+            grep -q "^$crate v" <<<"$have" && continue
+            run cargo install "$crate" || warn "cargo install $crate failed"
+        done
+    else
+        warn "rustup is missing, rust tools skipped"
+    fi
+
+    say "go tools"
+    if command -v go >/dev/null; then
+        while read -r name pkg tags; do
+            [[ -x $HOME/go/bin/$name ]] && continue
+            run go install ${tags:+-tags "$tags"} "$pkg@latest" || warn "go install $pkg failed"
+        done < <(list "$PKG_DIR/go.txt")
+    else
+        warn "go is missing, go tools skipped"
+    fi
+
+    say "python tools (uv, pipx)"
+    export PATH=$HOME/.local/bin:$PATH
+    if ! command -v uv >/dev/null; then
+        if ((DRY)); then
+            info "would run the installer from https://astral.sh/uv/install.sh"
+        else
+            # the dotfiles already put ~/.local/bin in PATH
+            curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 INSTALLER_NO_MODIFY_PATH=1 sh
+        fi
+    fi
+    if command -v uv >/dev/null; then
+        uv python find --managed-python 3.13 &>/dev/null ||
+            run uv python install 3.13 || warn "uv python install 3.13 failed"
+        have=$(uv tool list 2>/dev/null || true)
+        if [[ -d $HOME/.config/ac ]] && ! grep -q '^ac ' <<<"$have"; then
+            run uv tool install --editable "$HOME/.config/ac" || warn "uv tool install ac failed"
+        fi
+        while read -r name args; do
+            grep -q "^$name " <<<"$have" && continue
+            read -ra argv <<<"$args"
+            run uv tool install "${argv[@]}" || warn "uv tool install $name failed"
+        done < <(list "$PKG_DIR/uv.txt")
+    fi
+    if command -v pipx >/dev/null; then
+        have=$(pipx list --short 2>/dev/null || true)
+        for pkg in $(list "$PKG_DIR/pipx.txt"); do
+            grep -q "^$pkg " <<<"$have" && continue
+            run pipx install "$pkg" || warn "pipx install $pkg failed"
+        done
+    fi
+
+    say "node and global npm packages"
+    if [[ -r /usr/share/nvm/init-nvm.sh ]]; then
+        export NVM_DIR=$HOME/.config/nvm
+        local node bin root
+        node=$(list "$PKG_DIR/node.txt" | head -1)
+        mkdir -p "$NVM_DIR"
+        bin=$(find "$NVM_DIR/versions/node" -maxdepth 2 -path "*/$node*/bin" 2>/dev/null | sort -V | tail -1)
+        if [[ -z $bin ]] && ! ((DRY)); then
+            # nvm does not survive set -eu
+            # shellcheck disable=SC1091,SC2030
+            (
+                set +eu
+                source /usr/share/nvm/init-nvm.sh
+                nvm install "$node" && nvm alias default "$node"
+            ) || warn "nvm install $node failed"
+            # shellcheck disable=SC2031
+            bin=$(find "$NVM_DIR/versions/node" -maxdepth 2 -path "*/$node*/bin" 2>/dev/null | sort -V | tail -1)
+        fi
+        if [[ -n $bin ]]; then
+            # shellcheck disable=SC2031
+            PATH=$bin:$PATH
+            root=$(npm root -g)
+            for pkg in $(list "$PKG_DIR/npm.txt"); do
+                [[ -d $root/$pkg ]] && continue
+                run npm install -g "$pkg" || warn "npm install -g $pkg failed"
+            done
+            # the context proxy lives in its own prefix so node upgrades keep it
+            [[ -d $HOME/.local/lib/node_modules/billion-context ]] ||
+                run npm install -g --prefix "$HOME/.local" billion-context ||
+                warn "npm install billion-context failed"
+        else
+            ((DRY)) && info "would install node $node with nvm and the packages in npm.txt"
+        fi
+    else
+        warn "nvm is missing, node tools skipped"
+    fi
+
+    say "claude code"
+    if [[ ! -x $HOME/.local/bin/claude ]]; then
+        if ((DRY)); then
+            info "would run the installer from https://claude.ai/install.sh"
+        else
+            curl -fsSL https://claude.ai/install.sh | bash || warn "claude installer failed"
+        fi
+    fi
+}
+
+step_editor() {
+    say "neovim from source (~/neovim, installed to /usr/local)"
+    local dir=${NEOVIM_DIR:-$HOME/neovim}
+    [[ -d $dir/.git ]] || run git clone https://github.com/neovim/neovim "$dir"
+    if [[ ! -x /usr/local/bin/nvim ]]; then
+        run make -C "$dir" CMAKE_BUILD_TYPE=RelWithDebInfo
+        run sudo cmake --install "$dir/build"
+    fi
+    info "plugins, parsers and mason tools install on the first start of nvim"
+}
+
+step_user_units() {
+    say "user units"
+    systemctl --user daemon-reload 2>/dev/null || {
+        warn "no user session bus, run this step again after logging in"
+        return 0
+    }
+    local units
+    units=$(list "$UNIT_DIR/user.txt")
+    if [[ ! -r $HOME/.config/documents-backup/password ]]; then
+        warn "documents-backup.timer stays off until ~/.config/documents-backup is restored"
+        units=$(grep -vx documents-backup.timer <<<"$units" || true)
+    fi
+    # shellcheck disable=SC2086
+    enable_units --user $units
+}
+
+check_kernel_params() {
+    local p
+    for p in "$@"; do
+        grep -qw -e "$p" /proc/cmdline ||
+            warn "kernel parameter missing: $p (add it to the options line in /boot/loader/entries/*.conf)"
+    done
+}
+
+step_check() {
+    say "check"
+    local c f unit missing=()
+
+    for c in zsh stow git jq tmux start-hyprland hypridle hyprlock swaync walker notify-send \
+        restic clang mold sccache cargo go uv yay docker smartctl earlyoom nvim claude ollama; do
+        command -v "$c" >/dev/null || [[ -x $HOME/.local/bin/$c ]] || missing+=("$c")
+    done
+    ((${#missing[@]})) && warn "commands missing: ${missing[*]}"
+
+    while read -r unit; do
+        systemctl is-enabled -q "$unit" 2>/dev/null || warn "system unit not enabled: $unit"
+    done < <(list "$UNIT_DIR/system.txt")
+    while read -r unit; do
+        systemctl --user is-enabled -q "$unit" 2>/dev/null || warn "user unit not enabled: $unit"
+    done < <(list "$UNIT_DIR/user.txt")
+
+    check_kernel_params "${KERNEL_PARAMS[@]}"
+
+    # things that live only on the machine and have to come from a backup
+    for f in .ssh .gnupg .aws .config/gh/hosts.yml .config/documents-backup/env \
+        .config/documents-backup/password dotfiles/ac/.env; do
+        [[ -e $HOME/$f ]] || warn "not restored yet: ~/$f"
+    done
+    [[ $(fc-list 2>/dev/null) == *LigaSFMono* ]] || warn "terminal font missing: restore ~/.local/share/fonts"
+
+    f=$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
+    [[ -z $f ]] || warn "failed system units: $f"
+    f=$(systemctl --user --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
+    [[ -z $f ]] || warn "failed user units: $f"
+
+    "$BOOT_DIR/capture" --check || true
+}
+
+main() {
+    [[ $EUID -ne 0 ]] || die "run as the normal user, not as root"
+    if [[ ${1:-} == -n ]]; then
+        DRY=1
+        shift
+    fi
+    case ${1:-} in
+    "" | -h | --help)
+        usage
+        exit 0
+        ;;
+    esac
+    [[ $(id -un) == max && $EUID -eq 1000 ]] ||
+        warn "units and config files assume the user max (uid 1000) with the repo in ~/dotfiles"
+
+    local steps=("$@") s
+    [[ $1 == all ]] && steps=("${STEPS[@]}")
+    for s in "${steps[@]}"; do
+        declare -F "step_${s//-/_}" >/dev/null || die "unknown step: $s"
+    done
+    for s in "${steps[@]}"; do
+        "step_${s//-/_}"
+    done
+
+    say "done"
+    ((${#CHANGED[@]})) && info "changed files: $(printf '%s\n' "${CHANGED[@]}" | sort -u | wc -l)"
+    ((${#NEW_UNITS[@]})) && info "newly enabled, start them or reboot: ${NEW_UNITS[*]}"
+    if ((${#WARNINGS[@]})); then
+        printf '\n%d warnings:\n' "${#WARNINGS[@]}"
+        printf '  - %s\n' "${WARNINGS[@]}"
+    fi
+    return 0
+}
+
+main "$@"

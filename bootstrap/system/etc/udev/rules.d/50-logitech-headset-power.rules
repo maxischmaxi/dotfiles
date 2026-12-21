@@ -1,0 +1,5 @@
+# Disable USB autosuspend for Logitech PRO X Gaming Headset
+# VID: 046d, PID: 0aaa
+# Prevents device disconnects during audio calls
+
+ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="0aaa", ATTR{power/control}="on"

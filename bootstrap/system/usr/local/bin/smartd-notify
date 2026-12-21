@@ -1,0 +1,22 @@
+#!/bin/bash
+# Called by smartd (-M exec in /etc/smartd.conf) when a drive reports a
+# problem: writes to the journal and shows a desktop notification in the
+# session of the desktop user. Has to stay silent, smartd logs any output
+# as an error.
+
+user=max
+uid=$(id -u "$user" 2>/dev/null) || uid=1000
+subject="disk problem: ${SMARTD_DEVICE:-unknown device}"
+body=${SMARTD_MESSAGE:-${SMARTD_FAILTYPE:-no details}}
+
+logger -t smartd-notify -p daemon.crit -- "$subject: $body"
+
+bus=/run/user/$uid/bus
+[[ -S $bus ]] || exit 0
+cmd=(notify-send -u critical -a smartd -i drive-harddisk "$subject" "$body")
+if [[ $EUID -eq $uid ]]; then
+    DBUS_SESSION_BUS_ADDRESS=unix:path=$bus "${cmd[@]}"
+else
+    runuser -u "$user" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=$bus" "${cmd[@]}"
+fi >/dev/null 2>&1
+exit 0

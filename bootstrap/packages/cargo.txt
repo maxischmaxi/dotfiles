@@ -1,0 +1,9 @@
+cargo-deny
+dioxus-cli
+metaval
+serie
+sqlx-cli
+tauri-cli
+wasm-bindgen-cli
+watchexec-cli
+zellij

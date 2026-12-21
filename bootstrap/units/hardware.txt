@@ -1,0 +1,8 @@
+# System units for this board and GPU, enabled by "bootstrap hardware".
+coolercontrold.service
+lm_sensors.service
+nvidia-hibernate.service
+nvidia-persistenced.service
+nvidia-resume.service
+nvidia-suspend.service
+nvidia-vram-lock.service

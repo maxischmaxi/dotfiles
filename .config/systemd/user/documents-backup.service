@@ -1,0 +1,10 @@
+[Unit]
+Description=Backup ~/Documents to hetzner (restic)
+After=network-online.target
+
+[Service]
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Type=oneshot
+ExecStart=%h/.local/bin/documents-backup run
+Nice=10
+IOSchedulingClass=idle

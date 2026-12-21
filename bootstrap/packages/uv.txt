@@ -1,0 +1,6 @@
+# uv tools: name, then the arguments for "uv tool install". Maintained by
+# hand, capture only reports differences. "ac" is installed from the repo.
+blender-mcp git+https://projects.blender.org/lab/blender_mcp.git@v1.0.3#subdirectory=mcp
+cmake-language-server cmake-language-server --with pygls<2 --python 3.13
+git-remote-codecommit git-remote-codecommit
+headroom-ai headroom-ai[all] --python 3.13

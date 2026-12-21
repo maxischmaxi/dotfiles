@@ -1,0 +1,12 @@
+[Unit]
+Description=Lock NVIDIA VRAM clock (prevents reclock stutter at 4K@165Hz)
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nvidia-smi -lmc 14001,14001
+RemainAfterExit=yes
+ExecStop=/usr/bin/nvidia-smi -rmc
+
+[Install]
+WantedBy=graphical.target

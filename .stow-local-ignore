@@ -24,3 +24,4 @@ ghostty-shaders
 ^/\.gitignore$
 cache-trim
 failure-notify
+bootstrap

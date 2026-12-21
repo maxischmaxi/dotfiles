@@ -1,0 +1,15 @@
+# System units to enable. Maintained by hand, capture reports differences.
+bluetooth.service
+earlyoom.service
+greetd.service
+NetworkManager.service
+NetworkManager-dispatcher.service
+power-profiles-daemon.service
+smartd.service
+sshd.service
+systemd-resolved.service
+systemd-timesyncd.service
+docker.socket
+ollama-proxy.socket
+fstrim.timer
+paccache.timer

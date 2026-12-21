@@ -1,0 +1,262 @@
+# This is the CoolerControl configuration file.
+# Comments and most formatting is preserved.
+# Most of this file you can edit by hand, but it is recommended to stop the daemon when doing so.
+# -------------------------------
+
+
+# Unique ID Device List
+# -------------------------------
+# This is a simple UID and device name key-value pair, that is automatically generated at startup
+#  to help humans distinguish which UID belongs to which device in this config file.
+#  Only the device name is given here, complete Device information can be requested from the API.
+#  UIDs are generated sha256 hashes based on specific criteria to help determine device uniqueness.
+# ANY CHANGES WILL BE OVERWRITTEN.
+# Example:
+# 21091c4fb341ceab6236e8c9e905ccc263a4ac08134b036ed415925ba4c1645d = "Nvidia GPU"
+[devices]
+31afea3c316e94c19b918e2e76e98ca246202c76409c1faccfe3b155269f38a9 = "AMD Ryzen 7 7800X3D 8-Core Processor"
+19e098e312e1b1b39163a343ea22b6ea17f18ec1a803ffe0ce44f5bacd6076ee = "Custom Sensors"
+533e537a20a1dd6e0afd877c8094e61e3a657cc537d494e43a29c31d73cfa125 = "nvme3"
+440a7ec177c493ed089993869e30534420768c144e725ef2e1ef061048e39391 = "spd5118"
+abe1cbcd84b7b068cffc80ac46b3ca68e48fbdb53835033d52a5887ded6bf1ce = "amdgpu"
+6448c09892fa8215e876eba92a11b1cc1bf8faedf6539b2dcc17ac652bc0a9b8 = "nvme2"
+b8000a6bd61b2f9a2fc689f174e91e9e14335a7ad2850843a88140ed799b50fe = "NVIDIA GeForce RTX 5070"
+9e057903795db73491549e9137df53a77cab9ddf4a5c2004dfdded063e0003cb = "nvme0"
+25a22524a6ab1bb6d0b0bbd2778467514afe9471e8127c75bd76951c8200ef1d = "r8169_0_700:00"
+3c18ac1d085cfea3de1549a923b5cede793df73546d2e25f81cb095772ef2e70 = "spd5118"
+547e218aec19fccc2143f5aa7c88f8cfb54615dc66b9c91797f64a0b9ed3629c = "nct6687"
+de527a213ba1433cea3f81789b22390d5f97baee4550f627798f8335a2e29001 = "NVIDIA GeForce RTX 5070"
+4d1389a4795e4a40af6b4bb04d20fb56aebc6ea5081844fbf3855c3431f05270 = "spd5118"
+279b9563a1ab94905260e66d05e0e1c4f14ba6c1c233f8d420d66955fa485da9 = "spd5118"
+7a4fd652480ce2951fdc99061042cb1902c01b561362b652a2b2eeff7a817528 = "spd5118"
+a2e99a9eb08cd6128353bbefd0ae69612316575ce4d4edf774b7f0e66cf10f97 = "spd5118"
+7bfee7e15e0af819a1c74ac2f088d69197bdae5f361d2af4da2960c931be3cc7 = "nct6687"
+2069a3fddfc0ebbb121bae78a6fb2fb129ba895c2da2d9efd0f4b57f3e651d1b = "800 Series Chipset USB 3.x XHCI Controller"
+1a1f27e4c9a6f31abd2493cf107df416caa9c9605d453cc9e83e4d32cf7572b1 = "spd5118"
+5688e6c390c04a96901ddf65c8a9ee66d4edd37fcda36e3748408d2562fc2888 = "nvme1"
+ddf1d1ee6e84901059e23d02a36750821cb23baa921d4ae3fdf4162e5614f6df = "800 Series Chipset USB 3.x XHCI Controller"
+
+
+# Legacy690 Option for devices
+# -------------------------------
+# There are 2 Asetek 690LC liquid coolers that have the same device ID.
+#  To tell them apart we need user input to know which cooler we're actually dealing with.
+#  This is an assignment of liquidctl AseTek690LC device UIDs to true/false:
+#   true = Legacy690 Cooler aka NZXT Kraken X40, X60, X31, X41, X51 and X61
+#   false = Modern690 Cooler aka EVGA CLC 120 (CLC12), 240, 280 and 360
+# Example:
+# 21091c4fb341ceab6236e8c9e905ccc263a4ac08134b036ed415925ba4c1645d = true
+[legacy690]
+
+
+# Device Settings
+# -------------------------------
+# This is where CoolerControl will save device settings for the cooresponding device.
+# Settings can be set here also specifically by hand. (restart required for applying)
+# These settings are applied on startup and each is overwritten once a new setting
+# has been applied.
+# Example:
+# [device-settings.4b9cd1bc5fb2921253e6b7dd5b1b011086ea529d915a86b3560c236084452807]
+# pump = { speed_fixed = 30 }
+# logo = { lighting = { mode = "fixed", colors = [[0, 255, 255]] } }
+# ring = { lighting = { mode = "spectrum-wave", backward = true, colors = [] } }
+[device-settings]
+
+[device-settings.b8000a6bd61b2f9a2fc689f174e91e9e14335a7ad2850843a88140ed799b50fe]
+fan1 = { profile_uid = "0" }
+
+[device-settings.7bfee7e15e0af819a1c74ac2f088d69197bdae5f361d2af4da2960c931be3cc7]
+fan1 = { profile_uid = "32c84e84-ea34-4bdf-a3e1-7663153c75c6" }
+fan2 = { profile_uid = "0cec9ca2-62ad-43eb-9798-3e7e0f7aae11" }
+fan8 = { profile_uid = "9e9a1ebc-1360-427b-b7b4-ff4a93452312" }
+fan3 = { profile_uid = "341de3db-3c26-4e02-8f14-9ede11d781d5" }
+fan4 = { profile_uid = "341de3db-3c26-4e02-8f14-9ede11d781d5" }
+fan5 = { profile_uid = "341de3db-3c26-4e02-8f14-9ede11d781d5" }
+
+
+# A list of profiles to be used with each device's settings
+# -------------------------------
+[[profiles]]
+uid = "0"
+name = "Default Profile"
+p_type = "Default"
+function = "0"
+
+[[profiles]]
+uid = "0840dd7f-04cb-4c72-9303-4d78f0e92a55"
+name = "My Profile"
+p_type = "Default"
+speed_profile = []
+function_uid = "02ba5ea0-89cc-4085-808f-c3b1cc97963b"
+
+[[profiles]]
+uid = "32c84e84-ea34-4bdf-a3e1-7663153c75c6"
+name = "AIO Radiator (CPU)"
+p_type = "Graph"
+function_uid = "accef114-f45a-4aeb-b856-4893e9a21c19"
+speed_profile = [[40.0, 10], [60.0, 15], [68.0, 25], [75.0, 40], [80.0, 60], [84.0, 85], [87.0, 100]]
+temp_source = { temp_name = "temp1", device_uid = "31afea3c316e94c19b918e2e76e98ca246202c76409c1faccfe3b155269f38a9" }
+
+[[profiles]]
+uid = "0cec9ca2-62ad-43eb-9798-3e7e0f7aae11"
+name = "AIO Pump (CPU)"
+p_type = "Graph"
+function_uid = "accef114-f45a-4aeb-b856-4893e9a21c19"
+speed_profile = [[40.0, 60], [68.0, 60], [76.0, 80], [82.0, 100]]
+temp_source = { temp_name = "temp1", device_uid = "31afea3c316e94c19b918e2e76e98ca246202c76409c1faccfe3b155269f38a9" }
+
+[[profiles]]
+uid = "9e9a1ebc-1360-427b-b7b4-ff4a93452312"
+name = "AIO VRM Fan (VRM MOS)"
+p_type = "Graph"
+function_uid = "accef114-f45a-4aeb-b856-4893e9a21c19"
+speed_profile = [[30.0, 20], [50.0, 25], [60.0, 40], [70.0, 65], [80.0, 100]]
+temp_source = { temp_name = "temp3", device_uid = "7bfee7e15e0af819a1c74ac2f088d69197bdae5f361d2af4da2960c931be3cc7" }
+
+[[profiles]]
+uid = "f300a378-d808-4c07-801a-5d2b0b6fd5c8"
+name = "Exhaust (CPU)"
+p_type = "Graph"
+function_uid = "accef114-f45a-4aeb-b856-4893e9a21c19"
+speed_profile = [[40.0, 25], [62.0, 25], [72.0, 35], [78.0, 55], [85.0, 100]]
+temp_source = { temp_name = "temp1", device_uid = "31afea3c316e94c19b918e2e76e98ca246202c76409c1faccfe3b155269f38a9" }
+
+[[profiles]]
+uid = "78ce611a-4a58-4994-9c6c-26e5e84b4974"
+name = "Exhaust (GPU)"
+p_type = "Graph"
+function_uid = "accef114-f45a-4aeb-b856-4893e9a21c19"
+speed_profile = [[40.0, 25], [55.0, 25], [65.0, 40], [72.0, 60], [80.0, 100]]
+temp_source = { temp_name = "GPU Temp", device_uid = "b8000a6bd61b2f9a2fc689f174e91e9e14335a7ad2850843a88140ed799b50fe" }
+
+[[profiles]]
+uid = "341de3db-3c26-4e02-8f14-9ede11d781d5"
+name = "Exhaust (max CPU/GPU)"
+p_type = "Mix"
+function_uid = "0"
+member_profile_uids = ["f300a378-d808-4c07-801a-5d2b0b6fd5c8", "78ce611a-4a58-4994-9c6c-26e5e84b4974"]
+mix_function_type = "Max"
+
+# A list of functions to be applied to the various profiles
+# -------------------------------
+[[functions]]
+uid = "0"
+name = "Default Function"
+f_type = "Identity"
+
+[[functions]]
+uid = "02ba5ea0-89cc-4085-808f-c3b1cc97963b"
+name = "My Function"
+f_type = "Identity"
+duty_minimum = 2
+duty_maximum = 100
+
+[[functions]]
+uid = "accef114-f45a-4aeb-b856-4893e9a21c19"
+name = "Smooth"
+f_type = "Standard"
+duty_minimum = 1
+duty_maximum = 100
+step_size_min_decreasing = 0
+step_size_max_decreasing = 0
+response_delay = 4
+deviance = 2.0
+only_downward = false
+threshold_hopping = true
+bypass_min_at_extremes = false
+
+
+# Cooler Control Settings
+# -------------------------------
+# This is where CoolerControl specifc general and specifc device settings are set. These device
+# settings differ from the above Device Settings, in that they are applied to CoolerControl,
+# and not on the devices themselves. For ex. settings such as disabling/enabling a particular device.
+[settings]
+
+# whether to apply the saved device settings on daemon startup
+apply_on_boot = true
+
+# Whether to enable the integration with liquidctl.
+# Disabling this will prevent any communication with liquidctl,
+# and all HWMon supported devices will be shown.
+liquidctl_integration = true
+
+# There are some devices that are supported both by liquidctl and hwmon drivers. Normally the
+# preference is to use liquidctl as it supports more features such as RGB control. There are
+# some cases where the hwmon driver is preferred though. Note: Care should be taken to blacklist
+# one of the devices to avoid needlessly loading the device IO and avoid concurrency issues.
+# Use at your own risk.
+hide_duplicate_devices = true
+
+# Will skip initialization calls for liquidctl devices. ONLY USE if you are doing initialiation manually.
+no_init = false
+
+# Startup Delay (seconds) is an integer value between 0 and 10
+startup_delay = 2
+
+# For ThinkPads, wheather to use the 'full-speed' option when settings the fan to 100%
+# This option drives the fan as fast as it can go, which might exceed hardware limits,
+# so use this level with caution.
+thinkpad_full_speed = false
+
+# API Address and Port:
+# The daemon by default uses port 11987 and the standard loopback IPv4 and IPv6 addresses.
+# You can set an IPv4, IPv6 or both addresses to listen on. An empty string will disable the address.
+# It is highly recommended to use the default settings unless you have a specific reason to change them
+# and understand the implications.
+# If you expose the API to a public network, it is recommended to use TLS/HTTPS (see below).
+# For more information see the project wiki.
+# Example:
+# port = 11987
+# ipv4_address = "127.0.0.1"
+# ipv6_address = "::1"
+
+# Whether to compress the response payload from the API. This will reduce the size of the response
+# but will increase CPU usage a tiny bit. This is useful if you are running the API over a network.
+# 'compress' is deprecated, use compress_payload instead.
+compress_payload = true
+
+# The polling rate for sensor data collection. The default is 1.0 second. Limited to values
+# between 0.5 and 5.0 seconds in half-second increments.
+# Note: Caution should be used when using values less than 1.0.
+# poll_rate = 1.0
+
+# Whether to check if drivetemp supported drives are in a suspended state/spun down, and if so,
+# return 0C as their reporting temperature.
+drivetemp_suspend = false
+
+# TLS/HTTPS Configuration:
+# TLS to secure the REST API with HTTPS. (enabled by default)
+# When enabled, a self-signed certificate will be automatically generated on first startup if no
+# certificate paths are specified. The certificate and key are stored in /etc/coolercontrol/ by
+# default.
+# Note: Self-signed certificates will cause browser warnings. You can provide your own
+# certificate by specifying the paths below, or use a reverse proxy (nginx, caddy, traefik)
+# to handle TLS termination as an alternative approach.
+# tls_enabled = true
+# tls_cert_path = "/etc/coolercontrol/coolercontrol.crt"
+# tls_key_path = "/etc/coolercontrol/coolercontrol.key"
+
+# Reverse Proxy / CORS Configuration:
+# Custom origins to allow in CORS requests. This is useful when accessing CoolerControl through
+# a reverse proxy with a custom domain, or via port forwarding with a public IP. Add the full
+# origin URL (scheme + host + port if non-standard).
+# origins = ["https://coolercontrol.mydomain.com", "http://192.168.1.1:8080"]
+
+# Header to check for the client's original protocol when behind a reverse proxy. Common values
+# are "X-Forwarded-Proto" (nginx, Apache) or "X-Scheme". When this header indicates "https",
+# the HTTP-to-HTTPS redirect is skipped (the proxy handles TLS termination).
+# protocol_header = "X-Forwarded-Proto"
+
+# Allow unencrypted HTTP connections from non-localhost addresses. By default, non-localhost
+# HTTP requests are redirected to HTTPS when TLS is enabled. Set this to true to allow HTTP.
+# Note: This should only be used as a last resort and is not recommended.
+# allow_unencrypted = false
+
+# Whether to auto-detect Super-I/O hardware sensors and load the appropriate kernel
+# modules at startup. This helps ensure all hwmon chips are available. (x86_64 only)
+# sensors_auto_detect = true
+
+# CoolerControl Device settings Example:
+# [settings.4b9cd1bc5fb2921253e6b7dd5b1b011086ea529d915a86b3560c236084452807]
+# disabled = true
