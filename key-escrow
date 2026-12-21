@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+#
+# key-escrow — keep an encrypted copy of the secrets that are needed to open
+# the Documents backup on a second server.
+#
+#   key-escrow push            pack, encrypt with a passphrase, upload
+#   key-escrow list            show the copies on the server
+#   key-escrow restore [file]  fetch the newest copy (or a local file) and
+#                              unpack it to ~/key-escrow-restore
+#
+# The archive is encrypted before it leaves this machine (gpg, AES256). The
+# passphrase is stored nowhere: without it the copy is worthless.
+
+set -euo pipefail
+
+REMOTE=${KEY_ESCROW_REMOTE:-root@204.168.128.138}
+REMOTE_DIR=${KEY_ESCROW_DIR:-/root/key-escrow}
+KEEP=5
+# relative to $HOME; missing ones are skipped
+PATHS=(.ssh .gnupg .config/documents-backup dotfiles/ac/.env)
+
+GPG=(gpg --no-symkey-cache --cipher-algo AES256 --s2k-digest-algo SHA512 --s2k-count 65011712)
+
+die() {
+    printf 'key-escrow: %s\n' "$*" >&2
+    exit 1
+}
+
+push() {
+    local have=() p name tmp sum
+    for p in "${PATHS[@]}"; do
+        [[ -e $HOME/$p ]] && have+=("$p")
+    done
+    ((${#have[@]})) || die "nothing to save"
+
+    name=keys-$(hostname)-$(date +%Y%m%d-%H%M%S).tar.gz.gpg
+    tmp=$(mktemp -d)
+    # expand now: tmp is local and gone when the trap runs
+    # shellcheck disable=SC2064
+    trap "rm -rf '$tmp'" EXIT
+
+    echo "saving: ${have[*]}"
+    echo "choose a passphrase you can remember without this machine"
+    # the plain archive only ever exists in the pipe
+    tar -C "$HOME" -cz --exclude='S.*' --exclude='*.lock' "${have[@]}" |
+        "${GPG[@]}" --symmetric -o "$tmp/$name"
+
+    # make sure the copy can be opened before it is trusted
+    echo "enter the passphrase again to verify the copy"
+    "${GPG[@]}" --decrypt "$tmp/$name" 2>/dev/null | tar -tz >/dev/null ||
+        die "verification failed, nothing uploaded"
+
+    sum=$(sha256sum "$tmp/$name" | cut -d' ' -f1)
+    # shellcheck disable=SC2029
+    ssh "$REMOTE" "umask 077 && mkdir -p '$REMOTE_DIR'"
+    scp -q "$tmp/$name" "$REMOTE:$REMOTE_DIR/$name"
+    # shellcheck disable=SC2029
+    [[ $(ssh "$REMOTE" "sha256sum '$REMOTE_DIR/$name'" | cut -d' ' -f1) == "$sum" ]] ||
+        die "checksum on the server differs"
+    # shellcheck disable=SC2029
+    ssh "$REMOTE" "cd '$REMOTE_DIR' && ls -1 keys-*.gpg | sort | head -n -$KEEP | xargs -r rm --"
+    echo "uploaded $REMOTE:$REMOTE_DIR/$name"
+}
+
+list() {
+    # shellcheck disable=SC2029
+    ssh "$REMOTE" "ls -lh '$REMOTE_DIR'"
+}
+
+restore() {
+    local file=${1:-} dest=$HOME/key-escrow-restore newest
+    if [[ -z $file ]]; then
+        # shellcheck disable=SC2029
+        newest=$(ssh "$REMOTE" "ls -1 '$REMOTE_DIR'/keys-*.gpg | sort | tail -1")
+        [[ -n $newest ]] || die "no copy on the server"
+        file=$(mktemp -d)/$(basename "$newest")
+        scp -q "$REMOTE:$newest" "$file"
+    fi
+    [[ -r $file ]] || die "cannot read $file"
+    mkdir -p "$dest"
+    chmod 700 "$dest"
+    "${GPG[@]}" --decrypt "$file" | tar -C "$dest" -xz
+    echo "unpacked to $dest, move the parts to their place in ~ by hand"
+}
+
+case ${1:-} in
+push) push ;;
+list) list ;;
+restore) restore "${2:-}" ;;
+*)
+    sed -n '3,12s/^# \{0,1\}//p' "$0"
+    exit 1
+    ;;
+esac

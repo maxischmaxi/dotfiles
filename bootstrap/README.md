@@ -91,8 +91,19 @@ The repo is public, so nothing secret is in it. Restore from the backup
 `documents-backup.timer` is enabled only once the password file exists, so
 run `bootstrap user-units` again after restoring.
 
-Keep a copy of the restic password and the ssh key outside of this machine;
-the backup cannot be opened without them.
+The backup cannot be opened without the restic password and the ssh key, so
+`~/dotfiles/key-escrow push` keeps an encrypted copy of `~/.ssh`, `~/.gnupg`,
+`~/.config/documents-backup` and `ac/.env` on the musicschool server (not
+the one that holds the backup). Run it again whenever a key changes.
+
+Getting them back on a machine that has no ssh key yet:
+
+1. log in to the Hetzner cloud console, open the server `musicschool` and
+   add a fresh ssh key (or reset the root password and use the web console)
+2. `~/dotfiles/key-escrow restore`, enter the passphrase
+3. move the parts from `~/key-escrow-restore` to their place in `~`
+
+The passphrase is stored nowhere. Without it the copy cannot be opened.
 
 ### 5. Finish
 
