@@ -23,8 +23,7 @@ config.font = wezterm.font_with_fallback({
 	},
 	{ family = "Noto Color Emoji", assume_emoji_presentation = true },
 })
--- matugen-generierte Farben aus colors.lua laden
--- (wird bei jedem wallpaper-Wechsel von matugen neu geschrieben)
+-- load the fixed palette from colors.lua
 config.automatically_reload_config = true
 local colors_path = wezterm.config_dir .. "/colors.lua"
 wezterm.add_to_config_reload_watch_list(colors_path)

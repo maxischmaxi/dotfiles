@@ -6,11 +6,10 @@
 -- Voller Options-/API-Überblick: https://wiki.hypr.land/Configuring/Start/
 
 ------------------------------------------------------------------
--- Farben (matugen)
--- colors.lua wird bei jedem Wallpaper-Wechsel neu erzeugt. Das package.loaded-
--- Reset erzwingt frisches Einlesen, damit `hyprctl reload` neue Farben übernimmt
--- (statt eine gecachte require-Kopie zu behalten). Fällt robust auf {} zurück,
--- falls die Datei (noch) fehlt.
+-- Colors
+-- Fixed palette in colors.lua. The package.loaded reset makes `hyprctl reload`
+-- pick up edits instead of a cached require copy. Falls back to {} if the
+-- file is missing.
 ------------------------------------------------------------------
 if package and package.loaded then
 	package.loaded["colors"] = nil
@@ -159,8 +158,7 @@ hl.config({
 		gaps_out = 0,
 		-- Focus is marked by the border. The alternative is dimming the inactive
 		-- windows (decoration.dim_inactive below): set border_size = 0 and
-		-- dim_inactive = true to switch. Colors are hardcoded so the matugen
-		-- refresh cannot brighten them.
+		-- dim_inactive = true to switch.
 		border_size = 3,
 		col = {
 			active_border = "rgb(5a6b8c)",
