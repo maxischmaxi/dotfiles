@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#
+# failure-notify <unit> [--system] — desktop notification for a failed unit.
+# Called by failure-notify@.service through the OnFailure= drop-ins.
+
+unit=${1:?unit name}
+scope=--user
+[[ ${2:-} == --system ]] && scope=--system
+
+log=$(journalctl "$scope" -u "$unit" -n 6 -o cat --no-pager 2>/dev/null | cut -c1-200)
+notify-send -u critical -a systemd -i dialog-error "unit failed: $unit" "$log"

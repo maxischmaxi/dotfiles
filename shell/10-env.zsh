@@ -66,3 +66,6 @@ export EDITOR="nvim"
 
 # Claude Code: keep tool search on behind a custom ANTHROPIC_BASE_URL
 export ENABLE_TOOL_SEARCH="true"
+
+# Rust: share compiled crates between projects
+(( $+commands[sccache] )) && export RUSTC_WRAPPER="sccache"
