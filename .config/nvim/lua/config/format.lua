@@ -21,8 +21,8 @@ require("conform").setup({
 		yaml = { "prettierd" },
 		toml = { "taplo" },
 		python = { "ruff_organize_imports", "ruff_format" },
-		terraform = { "terraform_fmt" },
-		hcl = { "terraform_fmt" },
+		terraform = { "tofu_fmt", "terraform_fmt", stop_after_first = true },
+		hcl = { "tofu_fmt", "terraform_fmt", stop_after_first = true },
 		["_"] = { "trim_whitespace" },
 	},
 	formatters = {

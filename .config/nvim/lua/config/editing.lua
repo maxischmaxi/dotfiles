@@ -1,12 +1,5 @@
 local set = vim.keymap.set
 
-require("lorem").opts({
-	sentence_length = "mixed", -- using a default configuration
-	comma_chance = 0.3, -- 30% chance to insert a comma
-	max_commas = 2, -- maximum 2 commas per sentence
-	debounce_ms = 200, -- default debounce time in milliseconds
-})
-
 local npairs = require("nvim-autopairs")
 local Rule = require("nvim-autopairs.rule")
 

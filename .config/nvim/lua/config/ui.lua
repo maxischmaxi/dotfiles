@@ -37,18 +37,7 @@ require("noice").setup({
 		-- keep / and ? at the bottom, only : becomes the centered popup
 		bottom_search = true,
 		long_message_to_split = true,
+		-- noice ignores winborder for its hover/signature popups
+		lsp_doc_border = true,
 	},
 })
-
-vim.g.conflict_marker_begin = "^<<<<<<<\\+ .*$"
-vim.g.conflict_marker_common_ancestors = "^|||||||\\+ .*$"
-vim.g.conflict_marker_end = "^>>>>>>>\\+ .*$"
-vim.g.conflict_marker_highlight_group = ""
-
-vim.cmd([[
-        highlight ConflictMarkerBegin guibg=#2f7366
-        highlight ConflictMarkerOurs guibg=#2e5049
-        highlight ConflictMarkerTheirs guibg=#344f69
-        highlight ConflictMarkerEnd guibg=#2f628e
-        highlight ConflictMarkerCommonAncestorsHunk guibg=#754a81
-]])

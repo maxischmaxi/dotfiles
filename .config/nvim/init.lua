@@ -1,6 +1,9 @@
--- Max's neovim config, aufgeteilt nach Themen.
--- Reihenfolge matters: options vor pack (mapleader/VM_maps muessen gesetzt
--- sein, bevor die Plugins geladen werden), lsp haengt von blink.cmp ab.
+-- Max's neovim config, split by topic.
+-- Order matters: options before pack (mapleader has to be set before the
+-- plugins load), lsp depends on blink.cmp.
+
+-- bytecode cache for every require(), ~12ms off the start
+vim.loader.enable()
 
 require("config.options")
 require("config.pack")

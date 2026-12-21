@@ -43,12 +43,8 @@ if vim.g.have_nerd_font == nil then
 	vim.g.have_nerd_font = true
 end
 vim.g.maplocalleader = " "
-vim.g.VM_maps = {
-	["Find Under"] = "<C-v>",
-	["Find Subword Under"] = "<C-v>",
-}
 vim.o.clipboard = "unnamedplus"
 
--- 80er-Ruler: colorcolumn zeichnet nur, wenn die Zeile kuerzer als 80 ist,
--- nativ in C statt per-Line-Lua in einem Decoration-Provider
+-- 80 column ruler: colorcolumn is drawn natively in C, no per-line Lua in a
+-- decoration provider
 vim.o.colorcolumn = "80"

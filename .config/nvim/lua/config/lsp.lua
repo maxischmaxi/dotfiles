@@ -13,10 +13,12 @@ blink_cmp.setup({
 		["<Down>"] = { "select_next", "fallback" },
 
 		-- toggle the completion menu: "show" can only open it, so hide it
--- first when it is already open
+		-- first when it is already open
 		["<C-space>"] = {
 			function(cmp)
-				if cmp.is_menu_visible() then return cmp.hide() end
+				if cmp.is_menu_visible() then
+					return cmp.hide()
+				end
 				return cmp.show()
 			end,
 			"fallback",
@@ -80,15 +82,6 @@ vim.diagnostic.config({
 local capabilities = blink_cmp.get_lsp_capabilities()
 
 local servers = {
-	ltex = {
-		mason = "ltex-ls",
-		settings = {
-			ltex = {
-				language = "de",
-				enabled = { "latex", "tex", "bib" },
-			},
-		},
-	},
 	lua_ls = {
 		mason = "lua-language-server",
 		settings = {
@@ -208,7 +201,7 @@ local servers = {
 	marksman = { mason = "marksman" },
 	harper_ls = {
 		mason = "harper-ls",
-		-- grammar/spelling inside comments, strings and markdown; no JVM, unlike ltex
+		-- grammar/spelling for prose, a single native binary
 		settings = {
 			["harper-ls"] = {
 				linters = {
@@ -245,10 +238,14 @@ local servers = {
 			"--background-index",
 			"--clang-tidy",
 			"--completion-style=detailed",
+			-- default is info on stderr, which nvim writes to lsp.log as ERROR
+			"--log=error",
 		},
 	},
 	-- installed via `uv tool install --python 3.13 --with 'pygls<2' cmake-language-server`
-	-- (mason's pypi installer can't build it: needs python < 3.14)
+	-- (mason's pypi installer can't build it: needs python < 3.14). A mason copy
+	-- must not exist next to it: mason/bin is first on nvim's PATH, and the one
+	-- from 2026-07 pulled pygls 2 and crashed on import.
 	cmake = { mason = false },
 	rust_analyzer = {
 		mason = "rust-analyzer",
@@ -273,6 +270,20 @@ local ensure_installed = {
 	"goimports",
 	"delve",
 	"codelldb",
+	-- installed only: nothing in this config runs these, but mason/bin is on
+	-- the shell PATH as well
+	"cpptools",
+	"texlab",
+	"elixir-ls",
+	"ols",
+	"eslint_d",
+	"prettier",
+	"golangci-lint",
+	"golangci-lint-langserver",
+	"goimports-reviser",
+	"cmakelang",
+	"cmakelint",
+	"cpplint",
 }
 
 for server_name, server_config in pairs(servers) do
@@ -287,7 +298,7 @@ end
 require("mason").setup()
 require("mason-tool-installer").setup({
 	ensure_installed = ensure_installed,
-	-- checking ~55 tools on every start is wasted work, once a day is plenty
+	-- checking every tool on each start is wasted work, once a day is plenty
 	debounce_hours = 24,
 })
 vim.lsp.enable(vim.tbl_keys(servers))

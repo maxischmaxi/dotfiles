@@ -77,7 +77,15 @@ vim.api.nvim_create_autocmd("LspAttach", {
 vim.api.nvim_create_autocmd("LspDetach", {
 	group = vim.api.nvim_create_augroup("custom-lsp-detach", { clear = true }),
 	callback = function(ev)
-		vim.lsp.buf.clear_references()
+		-- the detaching client is still listed here; the highlighting stays as
+		-- long as another capable client is attached
+		local method = vim.lsp.protocol.Methods.textDocument_documentHighlight
+		for _, client in ipairs(vim.lsp.get_clients({ bufnr = ev.buf, method = method })) do
+			if client.id ~= ev.data.client_id then
+				return
+			end
+		end
+		vim.lsp.util.buf_clear_references(ev.buf)
 		vim.api.nvim_clear_autocmds({ group = highlight_augroup, buffer = ev.buf })
 	end,
 })
@@ -106,8 +114,15 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 			context = { only = { "source.fixAll.eslint" }, diagnostics = {} },
 		}
 
-		local res = client:request_sync("textDocument/codeAction", params, 3000, ev.buf)
-		if not res or res.err or not res.result then
+		-- the write waits for this, so a hung or still starting server gets 1s
+		local res, err = client:request_sync("textDocument/codeAction", params, 1000, ev.buf)
+		if not res then
+			if err == "timeout" then
+				vim.notify("eslint: fix on save timed out, written without it", vim.log.levels.WARN)
+			end
+			return
+		end
+		if res.err or not res.result then
 			return
 		end
 
