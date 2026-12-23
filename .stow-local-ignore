@@ -13,7 +13,6 @@ open-in-editor.sh
 projects-dir.sh
 tmux-ghostty-shader
 tmux-sessionizer
-tmux-window-navigation.sh
 shell
 .stowrc
 ac

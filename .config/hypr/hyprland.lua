@@ -752,13 +752,41 @@ local function focusHorizontal(step)
 	end
 end
 
--- Walk the windows left/right, and once there is none left in that direction
--- carry on into the neighbouring workspace.
-hl.bind(mainMod .. " + h", focusHorizontal(-1))
-hl.bind(mainMod .. " + l", focusHorizontal(1))
--- j/k only move focus down/up. Workspaces live on SUPER+1..0 and N/P now.
-hl.bind(mainMod .. " + j", hl.dsp.focus({ direction = "down" }))
-hl.bind(mainMod .. " + k", hl.dsp.focus({ direction = "up" }))
+-- h/l walk the windows left/right, and once there is none left in that
+-- direction carry on into the neighbouring workspace. j/k only move focus
+-- down/up. Workspaces live on SUPER+1..0 and N/P now.
+local focusMoves = {
+	h = focusHorizontal(-1),
+	l = focusHorizontal(1),
+	j = function()
+		hl.dispatch(hl.dsp.focus({ direction = "down" }))
+	end,
+	k = function()
+		hl.dispatch(hl.dsp.focus({ direction = "up" }))
+	end,
+}
+
+-- Global on purpose: focus-nav.sh calls it through `hyprctl eval` once nvim
+-- and tmux have nowhere left to go in that direction.
+function navFallback(key)
+	local move = focusMoves[key]
+	if move then
+		move()
+	end
+end
+
+-- In a terminal the key first goes to nvim splits and tmux panes
+-- (focus-nav.sh); everywhere else it moves the window focus right away.
+for key, move in pairs(focusMoves) do
+	hl.bind(mainMod .. " + " .. key, function()
+		local win = hl.get_active_window()
+		if win and win.class == "com.mitchellh.ghostty" then
+			hl.dispatch(hl.dsp.exec_cmd(scripts .. "focus-nav.sh " .. key))
+		else
+			move()
+		end
+	end)
+end
 
 -- Usable area of a monitor: full size minus reserved edges, scale
 -- corrected. The remembered window geometry further down works against it.

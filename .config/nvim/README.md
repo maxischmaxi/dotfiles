@@ -21,7 +21,8 @@ Not installed by the config itself:
 - `node` (prettier configs in yaml/js form, most mason language servers)
 - `catimg` (image preview in telescope)
 - `tofu`, `rustfmt`, `odinfmt` (formatters that are not in mason)
-- `tmux-window-navigation.sh` from `~/dotfiles` (`<C-h/j/k/l>` across tmux)
+- `~/.config/hypr/scripts/focus-nav.sh` (`SUPER+h/j/k/l` across splits, tmux
+  panes and Hyprland windows)
 - `ols` at `~/ols/ols` and Odin at `~/Odin/odin`
 - `wcag-lsp`
 - `cmake-language-server` via
@@ -70,8 +71,8 @@ previous" lives on `<leader>{scope}n` / `<leader>{scope}p`.
 
 ### General
 
-- `<C-h>` `<C-j>` `<C-k>` `<C-l>` - move between splits, at the edge on to the
-  next tmux pane
+- `SUPER+h` `SUPER+j` `SUPER+k` `SUPER+l` - move between splits, at the edge on
+  to the next tmux pane, then to the next Hyprland window
 - `<leader>+` / `<leader>-` - make the window four times as wide / a quarter
   as wide
 - `j` / `k` - move by display line when no count is given
@@ -228,7 +229,7 @@ Config-specific:
 
 - `<C-b>` - open the current file's directory, cursor on the file you came from
 - `<C-b>` / `<C-c>` - back to the file you came from (inside netrw)
-- `=` - refresh the listing (`<C-l>` is taken by tmux navigation)
+- `=` - refresh the listing
 - `g?` - the full netrw map reference (`:h netrw-quickmap`)
 
 Built into netrw:

@@ -42,6 +42,5 @@ set("n", "gK", function()
 	end
 end, { desc = "Open man page for word under cursor" })
 
--- tmux/yabai window navigation (C-h/j/k/l), frueher outside des Config-Dirs,
--- jetzt als Modul damit die Config self-contained ist
+-- split navigation on SUPER+h/j/k/l, driven from Hyprland
 require("config.tmux_navigator")
